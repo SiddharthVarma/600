@@ -71,6 +71,8 @@ let issues = [], // { inc, el, left, offline }
   next = 0,
   shown = false; // an incident has turned up this visit (SUDO's walkthrough brings the first, or pacing does)
 export const groundShown = () => shown;
+// stations online, and in all
+export const groundUp = () => [UPLINK_STATIONS.length - issues.filter(i => i.offline).length, UPLINK_STATIONS.length];
 
 // incidents come out of a shuffled bag, so none repeats until the rest have had a turn
 function draw() {
