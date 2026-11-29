@@ -6,7 +6,6 @@
 // faultsAfter: no new everyday fault before this time (performance.now()), e.g. a breather after the creature leaves.
 // eventsAfter: likewise for celestial events: none before this time.
 // sudoScience: SUDO is introducing the first science request, so no other request arrives until it's been opened.
-// krakenDue: the creature is due but waiting for the open fault tickets to clear; no new faults meanwhile.
 // sudoSpectrum: an exoplanet spectrum just showed something strange ('freon' or 'element'); SUDO remarks on it.
 // teaseDue: the first celestial event is over, so hosted payload requests now offer galaxy classification (where the
 // creature first shows itself) until it's been seen. krakenAwaitsTease: the creature came due before that, and waits.
@@ -20,7 +19,6 @@ export const state = {
   faultsAfter: 0,
   eventsAfter: 0,
   sudoScience: false,
-  krakenDue: false,
   teaseDue: false,
   krakenAwaitsTease: false,
   sudoSpectrum: null,

@@ -20,7 +20,7 @@ const FEED_EVERY = 600000, // ms between feed refreshes; the server caches each 
 const wire = document.createElement('div');
 wire.className = 'wire';
 wire.hidden = true;
-wire.innerHTML = '<button class="wire-tab" aria-expanded="true"><i></i>WIRE <b>◂</b></button><div class="wire-lane"><div class="wire-run"></div></div>';
+wire.innerHTML = '<button class="wire-tab" aria-expanded="true"><i></i>NEWS <b>◂</b></button><div class="wire-lane"><div class="wire-run"></div></div>';
 document.body.append(wire);
 const tab = wire.querySelector('.wire-tab'),
   lane = wire.querySelector('.wire-lane'),

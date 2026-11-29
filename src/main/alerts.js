@@ -132,7 +132,7 @@ export function updateAlerts() {
     }
     a.el.querySelector('.alert-short').textContent = shortText(a);
     const mins = Math.floor((Date.now() - a.born) / 60000);
-    a.el.querySelector('.alert-time').textContent = mins ? `${mins}m ago` : 'now';
+    a.el.querySelector('.alert-time').textContent = mins >= 3 ? 'a while ago' : mins ? `${mins}m ago` : 'now';
   });
 }
 // the ticket element showing a satellite's fault, if there is one
