@@ -160,7 +160,7 @@ export function Debris() {
     <>
       <Header title="DEBRIS FIELD" sub={`COLLISION AVOIDANCE · ${timeLeft}s REMAINING · ${hits}/${HIT_LIMIT} IMPACTS`} />
       <p className="instructions">
-        Debris from a broken-up satellite is crossing our orbital plane. Use ← → to move clear of each fragment.
+        Debris from a broken-up satellite is crossing our orbital plane. Hold ← → to move clear of each fragment.
       </p>
       <div style={{ display: 'grid', placeItems: 'center', margin: '10px 0', position: 'relative' }}>
         <svg
@@ -193,13 +193,7 @@ export function Debris() {
           />
           {flash && <rect x="0" y="0" width={W} height={H} fill="rgba(255,89,100,.28)" />}
           <text x={W / 2} y={H - 8} textAnchor="middle" fontSize="9" fill="#89948d">
-            {phase === 'run'
-              ? 'HOLD ← → TO MANEUVER'
-              : phase === 'won'
-                ? 'FORMATION CLEAR'
-                : phase === 'impact'
-                  ? 'IMPACT DETECTED'
-                  : 'CASCADE TRIGGERED'}
+            {phase === 'run' ? '' : phase === 'won' ? 'FORMATION CLEAR' : phase === 'impact' ? 'IMPACT DETECTED' : 'CASCADE TRIGGERED'}
           </text>
         </svg>
       </div>

@@ -200,7 +200,6 @@ export function StarTracker() {
       live={[['Strikes', `${strikes} / 3`, strikes ? 'var(--red)' : undefined]]}
       about="A star tracker works out which way the satellite faces by matching the stars it sees to a catalog."
       aboutLabel="About this fault"
-      left={<Status>Match the catalog reference exactly to reacquire lock.</Status>}
       right={<Execute ready={ok} />}
       result={ok && <Status tone="ok">PATTERN MATCHED · LOCK REACQUIRED</Status>}
     />

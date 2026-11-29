@@ -186,7 +186,6 @@ export function Solar() {
       ]}
       about="A panel's power drops as it turns away from the Sun, and side-on it makes nothing."
       aboutLabel="About this fault"
-      left={<Status>DRAG THE DIAL</Status>}
       result={
         done ? (
           <Status tone="ok">ARRAY CHARGED · BATTERY ONLINE</Status>

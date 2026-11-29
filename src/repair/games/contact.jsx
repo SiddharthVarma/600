@@ -200,7 +200,7 @@ export function Contact() {
       signal="STALE EPHEMERIS · BLIND ACQUISITION"
       view={stage}
       boxed
-      brief="Search along the track for the signal and hold on it to lock before LOS."
+      brief="Drag along the track to search for the signal, and hold on it to lock before LOS."
       live={[
         [
           'Signal',
@@ -211,7 +211,6 @@ export function Contact() {
       ]}
       about="Dishes point using a predicted orbit. When it's out of date, the satellite isn't where the dish expects."
       aboutLabel="About this fault"
-      left={<Status>DRAG TO SEARCH</Status>}
       result={
         phase === 'locked' ? (
           <Status tone="ok">DOWNLINK ESTABLISHED · TELEMETRY RECEIVED</Status>

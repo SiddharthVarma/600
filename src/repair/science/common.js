@@ -65,14 +65,14 @@ export const SCIENCE = {
   },
   flamingos: {
     title: 'FLAMINGO FLOCK TRACKING',
-    signal: 'LESSER FLAMINGOS · SODA LAKE SURVEY',
+    signal: 'FLAMINGOS · SODA LAKE SURVEY',
     brief: 'Tap each flock of flamingos in the shallows, then downlink.',
     guide: [
       [1, '#f29ab8', 'Speckled pink clusters: a flock'],
       [0, '#d97a9a', 'Smooth pink streaks: algae'],
       [0, '#e8e8e8', 'Steaming pools: hot springs'],
     ],
-    about: 'Lesser flamingos feed on a few soda lakes. As the lakes rise they lose them: this tracks where the flocks go.',
+    about: "Flamingos feed on algae in a few salty lakes. Rising water is diluting those lakes, and counting the flocks shows which ones they're leaving.",
     facts: [
       ['Sensor', 'optical · 0.5 m/px'],
       ['Lakes', 'East African Rift'],

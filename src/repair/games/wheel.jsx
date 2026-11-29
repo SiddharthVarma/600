@@ -161,9 +161,11 @@ export function ReactionWheel() {
               </g>
             );
           })}
-          <text x="150" y="292" textAnchor="middle" fontSize="9" fill={closeEnough ? '#c9ff4d' : '#89948d'}>
-            {closeEnough ? 'CORRECTION ALIGNED · READY TO FIRE' : 'CYCLE WHEEL SPEED · MATCH DIRECTION AND MAGNITUDE'}
-          </text>
+          {closeEnough && (
+            <text x="150" y="292" textAnchor="middle" fontSize="9" fill="#c9ff4d">
+              CORRECTION ALIGNED · READY TO FIRE
+            </text>
+          )}
         </svg>
   );
   return (
@@ -172,10 +174,9 @@ export function ReactionWheel() {
       signal={`WHEEL ${setup.failedIdx + 1} OFFLINE · UNCOMMANDED TUMBLE`}
       view={view}
       boxed
-      brief="Change each working wheel's speed until their combined torque cancels the drift."
+      brief="Click each working wheel to change its speed until their combined torque cancels the drift."
       about="Reaction wheels turn a satellite by spinning up or down, pushing it the other way. With one wheel dead, the other three have to cover for it."
       aboutLabel="About this fault"
-      left={<Status>Toggle wheels until the correction vector cancels the drift.</Status>}
       right={<Execute ready={closeEnough} />}
       result={closeEnough && <Status tone="ok">RESIDUAL DRIFT NULLED · ATTITUDE STABLE</Status>}
     />

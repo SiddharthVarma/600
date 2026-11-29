@@ -187,11 +187,17 @@ export function Survey({ kind }) {
           style={{ cursor: phase === 'look' ? 'crosshair' : 'default', touchAction: 'none' }}
         />
       }
-      live={[
-        ['Marked', marks.length],
-        ...(scene.reference ? [['Target', scene.reference.name.toLowerCase()]] : []),
-        ...(scene.toggle ? [['View', ir ? scene.toggle.on : scene.toggle.off]] : []),
-      ]}
+      live={
+        // the plain tap-to-mark surveys (penguins, whales, flamingos, dark ships) need no readout; the ones with a
+        // target card or a second view keep theirs
+        scene.reference || scene.toggle
+          ? [
+              ['Marked', marks.length],
+              ...(scene.reference ? [['Target', scene.reference.name.toLowerCase()]] : []),
+              ...(scene.toggle ? [['View', ir ? scene.toggle.on : scene.toggle.off]] : []),
+            ]
+          : []
+      }
       left={scene.toggle && <ViewSwitch off={scene.toggle.off} on={scene.toggle.on} value={ir} onChange={setIr} />}
       right={
         phase === 'done' ? (

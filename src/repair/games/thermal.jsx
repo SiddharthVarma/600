@@ -136,9 +136,11 @@ export function Thermal() {
             </g>
           );
         })}
-        <text x={width / 2} y="222" textAnchor="middle" fill={dragging ? '#c9ff4d' : '#89948d'} fontSize="10">
-          {dragging ? 'DRAGGING COOLANT FLOW' : 'HOLD ON CORE · TRACE THE SAFE ROUTE'}
-        </text>
+        {dragging && (
+          <text x={width / 2} y="222" textAnchor="middle" fill="#c9ff4d" fontSize="10">
+            DRAGGING COOLANT FLOW
+          </text>
+        )}
       </svg>
   );
   return (
@@ -165,7 +167,7 @@ export function Thermal() {
           >
             RESET ROUTE
           </button>
-          <Status tone={error ? 'bad' : 'plain'}>{error || 'Drag a continuous coolant path through the system.'}</Status>
+          {error && <Status tone="bad">{error}</Status>}
         </>
       }
       right={<Execute ready={ok} />}
