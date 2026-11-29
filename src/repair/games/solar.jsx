@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { LabLayout, Status } from '../shared/layout.jsx';
+import { svgPoint } from '../shared/util.js';
 
 export function Solar() {
   const CHARGE_RATE = 100 / 9,
@@ -42,9 +43,7 @@ export function Solar() {
   };
   const [dragging, setDragging] = useState(false);
   const angleFromPointer = e => {
-    const box = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - box.left) / box.width) * 300,
-      y = ((e.clientY - box.top) / box.height) * 300;
+    const [x, y] = svgPoint(e);
     return ((Math.atan2(-(y - CY), x - CX) * 180) / Math.PI + 360) % 360;
   };
   const steerStart = e => {

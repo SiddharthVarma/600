@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Execute, LabLayout, Status } from '../shared/layout.jsx';
+import { svgPoint } from '../shared/util.js';
 
 function buildThermalLayout(N, safes) {
   const nodes = { CORE: [35, 120], PUMP: [105, 120], PURGE: [105, 42] };
@@ -54,9 +55,7 @@ export function Thermal() {
     ok = path.length === target.length;
   const follow = e => {
     if (!dragging || ok) return;
-    const box = e.currentTarget.getBoundingClientRect(),
-      x = ((e.clientX - box.left) / box.width) * width,
-      y = ((e.clientY - box.top) / box.height) * 240;
+    const [x, y] = svgPoint(e);
     const node = Object.keys(nodes).find(n => Math.hypot(nodes[n][0] - x, nodes[n][1] - y) < 23);
     if (!node || path.includes(node)) return;
     if (node === target[path.length]) {
@@ -73,9 +72,7 @@ export function Thermal() {
     setError('');
     setDragging(true);
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    const box = e.currentTarget.getBoundingClientRect(),
-      x = ((e.clientX - box.left) / box.width) * width,
-      y = ((e.clientY - box.top) / box.height) * 240;
+    const [x, y] = svgPoint(e);
     if (Math.hypot(35 - x, 120 - y) < 28) setPath(['CORE']);
     else {
       setDragging(false);

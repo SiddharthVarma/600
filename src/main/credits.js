@@ -112,6 +112,8 @@ export function launchMessage(data) {
       );
     updateNetwork();
     render();
+    // the news ticker cheers (an event rather than an import, so the ticker stays out of the credits' way)
+    dispatchEvent(new Event('sixhundred:liftoff'));
   }
   if (data.type === 'launch-close') closeLaunch();
 }

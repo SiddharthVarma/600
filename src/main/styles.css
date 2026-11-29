@@ -954,7 +954,7 @@ body:has(.repair-modal.show) .sudo.on {
   display: none;
 }
 
-/* WIRE: the news crawl along the bottom edge; an open uplink window covers its right end. While it's up, the science
+/* NEWS: the news crawl along the bottom edge; an open uplink window covers its right end. While it's up, the science
    cards and the "?" sit above it */
 .wire {
   position: fixed;
@@ -1059,7 +1059,7 @@ body:has(.repair-modal.show) .sudo.on {
   letter-spacing: 0.08em;
 }
 
-.wire-tag.live {
+.wire-tag.latest {
   color: #ff5964;
   border-color: rgba(255, 89, 100, 0.35);
 }

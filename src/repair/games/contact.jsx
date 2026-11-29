@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { LabLayout, Status } from '../shared/layout.jsx';
+import { svgPoint } from '../shared/util.js';
 
 export function Contact() {
   const MASK = 10,
@@ -104,9 +105,9 @@ export function Contact() {
   }, [phase]);
 
   const aim = e => {
-    const b = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - b.left) / b.width) * 300 - PX,
-      y = ((e.clientY - b.top) / b.height) * 300 - PY;
+    const [sx, sy] = svgPoint(e),
+      x = sx - PX,
+      y = sy - PY;
     goalRef.current = [(Math.atan2(x, -y) * R2D + 360) % 360, 90 - (Math.min(PR, Math.hypot(x, y)) / PR) * 90];
   };
   const down = e => {

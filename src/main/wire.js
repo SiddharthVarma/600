@@ -4,7 +4,7 @@ import { groundUp } from './ground.js';
 import { pacingStage } from './pacing.js';
 import { state } from './state.js';
 
-// WIRE: a news crawl along the bottom edge. Real headlines (LIVE), the next launches (COMING UP) and the day's closing
+// NEWS: a news crawl along the bottom edge. Real headlines (LATEST), the next launches (COMING UP) and the day's closing
 // prices (MARKETS) come from api/feed (functions/sixhundred/api/feed.js); between them, SHAREHOLDERS comment on how
 // the satellites and ground stations are doing. It appears once SUDO hands over, steps aside during celestial events,
 // pauses under the pointer, and folds to its tab on a click (remembered). Each headline retires after a few showings
@@ -37,6 +37,7 @@ let feed = {},
   paused = false,
   band = null, // the shareholders' current mood, to notice when it changes
   recovered = false, // back to full strength after a dip, not yet remarked on
+  liftoff = false, // a launch has gone up, not yet remarked on
   holdersNext = false;
 
 function remembered(key, fallback) {
@@ -103,7 +104,7 @@ const make = {
       link.target = '_blank';
       link.rel = 'noopener';
     }
-    return item('LIVE', 'live', span(a.site.toUpperCase(), 'wire-src'), link, span(ago(a.at), 'wire-muted'));
+    return item('LATEST', 'latest', span(a.site.toUpperCase(), 'wire-src'), link, span(ago(a.at), 'wire-muted'));
   },
   launch() {
     const soon = (feed.launches || []).filter(l => Date.parse(l.at) > Date.now());
@@ -126,6 +127,10 @@ const make = {
     return el;
   },
   holders() {
+    if (liftoff) {
+      liftoff = false;
+      return item('SHAREHOLDERS', 'holders', span('Liftoff!!! Woohoo!'));
+    }
     const line = situation().line;
     recovered = false;
     return item('SHAREHOLDERS', 'holders', span(line));
@@ -146,15 +151,15 @@ function situation() {
     lost = n - up,
     [gUp, gN] = groundUp(),
     dark = gN - gUp,
-    sats = `${lost} satellite${lost === 1 ? '' : 's'} down`,
-    stations = `${dark} station${dark === 1 ? '' : 's'} dark`,
-    both = dark ? `${sats} and ${stations}` : sats;
+    satsN = `${lost} satellite${lost === 1 ? '' : 's'}`,
+    stationsN = `${dark} station${dark === 1 ? '' : 's'}`,
+    stations = `${stationsN} down`,
+    both = dark ? `${satsN} and ${stationsN} down` : `${satsN} down`;
   if (!lost && !dark)
-    return { key: 'full', line: recovered ? `Back to ${n}. The board has gone quiet, which is good.` : `${n} of ${n} up, all ${gN} stations online. Keep this up and there's a bonus in it.` };
-  if (up / n < 0.85) return { key: 'dire', line: `${both}. We've stopped answering the phone.` };
+    return { key: 'full', line: recovered ? "Phew, thought we'd enter Chapter 11." : `${n} of ${n} up, all ${gN} stations online. Keep up the good work.` };
   if (up / n < 0.95) return { key: 'bad', line: `${both}. The board would like a word.` };
-  if (!lost) return { key: 'ground', line: `${stations}. Fix them before the analysts notice.` };
-  return { key: 'few', line: `${both}. Nobody's panicking yet.` };
+  if (!lost) return { key: 'ground', line: `${stations}... Can we get our field engineers on this?` };
+  return { key: 'few', line: 'A few satellites down... No need to panic...' };
 }
 function nextItem() {
   if (holdersNext) {
@@ -167,6 +172,12 @@ function nextItem() {
   }
   return make.holders();
 }
+
+// a launch (credits.js) gets a cheer first; the new count is remarked on the next time the shareholders come round
+addEventListener('sixhundred:liftoff', () => {
+  liftoff = true;
+  holdersNext = true;
+});
 
 // shown once SUDO has handed over and the feed has something; out of the way while a celestial event plays out.
 // When the shareholders' mood changes, they speak next.
