@@ -8,14 +8,17 @@
 const SOURCES = {
   news: { url: 'https://api.spaceflightnewsapi.net/v4/articles/?limit=30&ordering=-published_at', ttl: 1800 },
   launches: { url: 'https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=10&mode=list', ttl: 10800 },
-  stocks: { url: 'https://raw.githubusercontent.com/SiddharthVarma/600/data/stocks.json', ttl: 3600 },
+  // the full ref, not just `data/`: the short form went on answering 404 after the branch was made
+  stocks: { url: 'https://raw.githubusercontent.com/SiddharthVarma/600/refs/heads/data/stocks.json', ttl: 3600 },
 };
 // headlines that aren't news: the daily astronomy picture
 const NOT_NEWS = /^APOD:/;
 
+// only answers that worked are kept; a failure (a rate limit, a missing file) is asked again next time rather than
+// cached for the whole period
 async function get({ url, ttl }) {
   const r = await fetch(url, {
-    cf: { cacheTtl: ttl, cacheEverything: true },
+    cf: { cacheTtlByStatus: { '200-299': ttl, '300-599': 0 }, cacheEverything: true },
     headers: { 'User-Agent': 'sixhundred-feed (https://varmasiddharth.com/sixhundred/)' },
   });
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
