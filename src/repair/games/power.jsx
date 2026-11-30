@@ -157,9 +157,6 @@ export function Power() {
             </g>
           );
         })}
-        <text x="300" y="320" textAnchor="middle" fill="#849089" fontSize="10">
-          SELECT BUS SOCKETS · THEN CLICK A LOAD TO COMMIT
-        </text>
       </svg>
   );
   return (
@@ -190,7 +187,7 @@ export function Power() {
           >
             CLEAR SELECTION
           </button>
-          <Status tone={error ? 'bad' : 'plain'}>{error || 'Select bus sockets, then commit them to a load.'}</Status>
+          {error && <Status tone="bad">{error}</Status>}
         </>
       }
       right={<Execute ready={ok} />}

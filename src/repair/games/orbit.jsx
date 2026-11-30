@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { LabLayout, Status } from '../shared/layout.jsx';
+import { svgPoint } from '../shared/util.js';
 
 export function Orbit() {
   const cx = 150,
@@ -47,9 +48,7 @@ export function Orbit() {
     return [x, y];
   };
   const toSvg = e => {
-    const box = e.currentTarget.getBoundingClientRect(),
-      x = ((e.clientX - box.left) / box.width) * 300,
-      y = ((e.clientY - box.top) / box.height) * 300,
+    const [x, y] = svgPoint(e),
       dx = x - cx,
       dy = y - cy;
     return { x, y, dist: Math.hypot(dx, dy), angle: ((Math.atan2(-dy, dx) * 180) / Math.PI + 360) % 360 };

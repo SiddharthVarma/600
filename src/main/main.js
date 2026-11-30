@@ -28,6 +28,7 @@ import { closeScience, pushScience, resetScience, scheduleScience, scienceMessag
 import { state } from './state.js';
 import { touchScroll } from '../shared/touchscroll.js';
 import { promptEl, term, termNote, termRunFile, UPLINK_STATIONS } from './terminal.js';
+import './wire.js';
 
 // phones: the same test as the phone CSS
 const PHONE = matchMedia('(max-width: 600px) and (pointer: coarse)');

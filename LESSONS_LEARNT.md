@@ -433,6 +433,17 @@ SUDO, the sarcastic onboard computer, walks a first-time player through their fi
 
 **Takeaway:** for a tutorial over an existing app, observe state rather than threading hooks through every module, and when you observe by sampling, make transitions depend on states that persist, not on moments you might sample past.
 
+## 24. The satellite you sometimes couldn't grab: pointer maths in a letterboxed SVG
+
+**Symptom:** in the orbital burn repair, pressing right on the satellite sometimes said "GRAB THE SATELLITE TO BEGIN". It depended on where the satellite started.
+
+- **Cause:** the game's square drawing (a 300 × 300 SVG `viewBox`) sits in a wide box (1.6 : 1). The browser draws it centred with empty margins at the sides ("letterboxed"). The pointer code assumed the drawing filled the whole box. It scaled the pointer by the box's width and height separately, so horizontal positions were squashed towards the centre.
+- **Why only sometimes:** the error grows with distance from the centre. A satellite above or below the Earth was fine. One far to the side was measured about 25 units off, against a 26-unit grab radius.
+- **Fix:** one shared helper asks the browser itself to convert screen to drawing coordinates (`getScreenCTM().inverse()`). That accounts for letterboxing, zoom and any CSS scaling. The same hand-written maths was in three more minigames (solar steering, contact search, thermal), so all four now use the helper.
+- **Verified both ways:** a browser test pressed the satellite in 10 fresh games. The old code grabbed it 5 times out of 10; the fix, 10 out of 10. Running the test against the old code first proves it can catch the bug.
+
+**Takeaway:** don't hand-roll coordinate conversion for SVG or canvas; ask the browser. When a bug is "sometimes", look for an error that scales with position, and when fixing it, search for the same pattern elsewhere.
+
 ---
 
 ## Checked and fine

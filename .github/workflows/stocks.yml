@@ -1,0 +1,37 @@
+name: Daily stock prices
+
+# Fetches the news ticker's closing prices once a weekday, after the US close (16:00 New York is 20:00 or 21:00 UTC),
+# and commits them to the `data` branch, which holds nothing else, so main and dev never get bot commits.
+# Scheduled runs only start once this file is on the default branch; "Run workflow" on the Actions tab runs it by hand.
+on:
+  schedule:
+    - cron: '30 21 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install yfinance
+        run: pip install yfinance
+
+      - name: Fetch closing prices
+        run: python3 scripts/stocks.py "$RUNNER_TEMP/stocks.json"
+
+      - name: Publish to the data branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch --depth 1 origin data; then git checkout -B data FETCH_HEAD; else git checkout --orphan data && git rm -rf --quiet .; fi
+          cp "$RUNNER_TEMP/stocks.json" stocks.json
+          git add stocks.json
+          git diff --cached --quiet || { git commit -m "Stock prices $(date -u +%F)" && git push origin data; }

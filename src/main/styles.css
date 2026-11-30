@@ -460,7 +460,7 @@ canvas {
   width: min(430px, 100vw);
   max-height: calc(100% - 68px);
   padding: 16px 20px 14px;
-  background: rgba(7, 9, 9, 0.94);
+  background: #070909;
   border: 1px solid var(--line);
   border-right: 0;
   border-bottom: 0;
@@ -954,6 +954,165 @@ body:has(.repair-modal.show) .sudo.on {
   display: none;
 }
 
+/* NEWS: the news crawl along the bottom edge; an open uplink window covers its right end. While it's up, the science
+   cards and the "?" sit above it */
+.wire {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 13;
+  height: 30px;
+  display: flex;
+  align-items: stretch;
+  background: #070909;
+  border-top: 1px solid var(--line);
+  color: #b9c0bb;
+  font: 12.5px var(--font-ui);
+  transition: opacity 0.4s;
+}
+
+.wire[hidden] {
+  display: none;
+}
+
+.wire.quiet {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.wire.folded {
+  right: auto;
+  border-right: 1px solid var(--line);
+}
+
+.wire.folded .wire-lane {
+  display: none;
+}
+
+.wire-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: none;
+  color: #e8eaee;
+  font: 13px var(--font-pixel);
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.wire.folded .wire-tab {
+  border-right: 0;
+}
+
+.wire-tab i {
+  width: 6px;
+  height: 6px;
+  background: #ff5964;
+  animation: wire-blink 1.6s steps(1) infinite;
+}
+
+@keyframes wire-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.wire-tab b {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.wire-lane {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent);
+}
+
+.wire-run {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.wire-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 32px;
+}
+
+.wire-tag {
+  padding: 1px 5px;
+  border: 1px solid;
+  font: 11px var(--font-pixel);
+  letter-spacing: 0.08em;
+}
+
+.wire-tag.latest {
+  color: #ff5964;
+  border-color: rgba(255, 89, 100, 0.35);
+}
+
+.wire-tag.coming {
+  color: #ffb347;
+  border-color: rgba(255, 179, 71, 0.35);
+}
+
+.wire-tag.markets {
+  color: #5fd38a;
+  border-color: rgba(95, 211, 138, 0.35);
+}
+
+.wire-tag.holders {
+  color: #c08cff;
+  border-color: rgba(192, 140, 255, 0.35);
+}
+
+.wire-src {
+  color: #e8eaee;
+}
+
+.wire-muted {
+  color: var(--muted);
+}
+
+.wire-up {
+  color: #5fd38a;
+}
+
+.wire-down {
+  color: #ff5964;
+}
+
+.wire-link {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px dotted #4a4f58;
+}
+
+.wire-link:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (min-width: 601px) {
+  body.wire-on .science,
+  body.wire-on .sudo-help {
+    bottom: 46px;
+  }
+}
+
 /* what SUDO is talking about */
 .sudo-spot {
   outline: 2px solid var(--accent);
@@ -1208,6 +1367,11 @@ body:has(.repair-modal.show) .sudo.on {
     bottom: 16px;
     width: auto;
     gap: 6px;
+  }
+
+  /* no room for the news crawl on a phone: the science card spans the bottom */
+  .wire {
+    display: none;
   }
 
   /* the science card spans the bottom on phones, so the "?" goes top right */

@@ -1,5 +1,5 @@
 import { satellites } from '../constellation.js';
-import { eventBusy, eventsResting, holdForWindow, startEvent } from './core.js';
+import { eventBusy, eventRepeats, eventsResting, holdForFaults, holdForWindow, startEvent } from './core.js';
 
 const DEBRIS_RING_SIZE = 60,
   DEBRIS_CLUSTER = 10;
@@ -22,7 +22,7 @@ export function scheduleDebris() {
   );
 }
 export function triggerDebris() {
-  if (eventBusy() || eventsResting() || holdForWindow(triggerDebris)) return;
+  if (eventRepeats('debris') || eventBusy() || eventsResting() || holdForWindow(triggerDebris) || holdForFaults(triggerDebris)) return;
   const group = pickDebrisCluster();
   if (group) startEvent('debris', group);
 }

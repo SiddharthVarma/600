@@ -19,6 +19,14 @@ export const allSubsets = n => {
   return res;
 };
 
+// Where a pointer event on an SVG lands in the SVG's own coordinates (its viewBox). An SVG in a box of another shape
+// is drawn letterboxed, centred with empty margins, so scaling by the box's width and height alone puts the pointer in
+// the wrong place, further off the further it is from the middle.
+export function svgPoint(e) {
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(e.currentTarget.getScreenCTM().inverse());
+  return [p.x, p.y];
+}
+
 // True on narrow touch screens (phones). Minigames use it to switch to a compact layout; laptops (mouse or trackpad) never
 // match, whatever the window size or zoom, so nothing changes for them.
 const PHONE = '(max-width: 600px) and (pointer: coarse)';

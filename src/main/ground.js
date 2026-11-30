@@ -1,5 +1,5 @@
 import { balance, COIN, spend } from './credits.js';
-import { activeEvent, eventHeld, eventIncoming } from './events/core.js';
+import { activeEvent, eventDue, eventHeld, eventIncoming } from './events/core.js';
 import { state } from './state.js';
 import { UPLINK_STATIONS } from './terminal.js';
 
@@ -37,7 +37,7 @@ const INCIDENTS = [
   [
     'GAZA',
     'MICROWAVE IN THE DATA',
-    'Someone keeps opening the staff microwave before it beeps, and the receiver picks it up.',
+    'Someone keeps opening the staff microwave before it beeps, and the receiver picks up its waves.',
     'Buy a new microwave',
   ],
   ['TENERIFE', 'SAHARAN DUST', 'A Calima dust storm has coated the dish in red sand.', 'Pressure wash'],
@@ -47,7 +47,7 @@ const INCIDENTS = [
   ['GOONHILLY', 'FORCED UPDATE', 'The control PC restarted to install updates mid-pass.', 'Buy the pro licence', 2],
   ['BEIJING', 'CERTIFICATE EXPIRED', "The link's security certificate lapsed at midnight and nobody renewed it.", 'Renew the certificate'],
   ['TIRANE', 'EARTHQUAKE', 'A tremor has knocked the dish off its pointing.', 'Recalibrate on a star', 2],
-  ['ADELAIDE', 'PASSWORD ON HOLIDAY', 'The only engineer who knows the admin password is on a beach in Bali.', 'Call them anyway'],
+  ['ADELAIDE', 'PASSWORD ON HOLIDAY', 'The only engineer who knows the admin password is on a beach in Bali.', 'Call them anyway', 3],
   ['SVALBARD', 'FOX IN THE CABLE DUCT', 'An Arctic fox has moved into the duct and is chewing through the coax.', 'Trap and release'],
 ];
 const cost = inc => inc[4] || 1,
@@ -71,6 +71,8 @@ let issues = [], // { inc, el, left, offline }
   next = 0,
   shown = false; // an incident has turned up this visit (SUDO's walkthrough brings the first, or pacing does)
 export const groundShown = () => shown;
+// stations online, and in all
+export const groundUp = () => [UPLINK_STATIONS.length - issues.filter(i => i.offline).length, UPLINK_STATIONS.length];
 
 // incidents come out of a shuffled bag, so none repeats until the rest have had a turn
 function draw() {
@@ -134,7 +136,7 @@ function render() {
     note.textContent = fixable ? `or offline for ${OFFLINE} s` : `Not enough credits · offline for ${OFFLINE} s`;
     note.classList.toggle('short', !fixable);
     const mins = Math.floor((Date.now() - i.born) / 60000);
-    i.el.querySelector('.alert-time').textContent = mins ? `${mins}m ago` : 'now';
+    i.el.querySelector('.alert-time').textContent = mins >= 3 ? 'a while ago' : mins ? `${mins}m ago` : 'now';
   });
 }
 // the dropdown hangs below the button, right-aligned to it
@@ -168,7 +170,7 @@ let windowAt = 0, // when a window was last seen open
 const windowOpen = () => state.science || state.launch || !!document.querySelector('.repair-modal.show, .dive.on');
 export function groundReady(t = performance.now()) {
   if (windowOpen()) windowAt = t;
-  return !activeEvent && !eventIncoming && !eventHeld() && !state.intro && t >= state.faultsAfter && t - windowAt >= AFTER_WINDOW;
+  return !activeEvent && !eventIncoming && !eventHeld() && !eventDue() && !state.intro && t >= state.faultsAfter && t - windowAt >= AFTER_WINDOW;
 }
 // an incident still waiting to be fixed (one that's gone offline no longer holds anything up)
 export const groundOpen = () => issues.some(i => !i.offline);

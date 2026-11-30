@@ -247,7 +247,6 @@ export function Blink() {
           style={{ cursor: phase === 'look' ? 'crosshair' : 'default', touchAction: 'none' }}
         />
       }
-      live={[['Candidate', mark ? 'marked' : 'none yet']]}
       right={
         phase === 'done' ? (
           <button className="action" onClick={() => report({ type: 'science-close' })}>

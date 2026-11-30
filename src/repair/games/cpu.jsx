@@ -255,7 +255,6 @@ export function Process() {
       brief="Purge the runaway processes. Leave the tasks listed in schedule.cfg running."
       about="A stuck process can max out a flight computer and starve everything else, including the software that talks to the ground."
       aboutLabel="About this fault"
-      left={<Status>CLICK LINES OR TYPE IDS</Status>}
       right={
         phase === 'run' && (
           <button className="action" onClick={purge}>

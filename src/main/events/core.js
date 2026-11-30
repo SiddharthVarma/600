@@ -1,5 +1,5 @@
 import { pushAlert, updateAlerts } from '../alerts.js';
-import { H, W, ctx, updateNetwork } from '../constellation.js';
+import { H, W, ctx, satellites, updateNetwork } from '../constellation.js';
 import { kraken, releaseSatellite, setTentacleState } from './creature.js';
 import { sunOut } from './sun.js';
 import { cancelPreload, closeRepair, fadeCloseModal, launcher, preload, reveal } from '../launcher.js';
@@ -28,8 +28,11 @@ export const eventActive = () => !!activeEvent && activeEvent.phase === 'running
 export const windowsBlocked = () => eventActive() || (!!activeEvent && activeEvent.kind === 'kraken');
 // no new celestial event while one is live or on its way (a flare builds up for a few seconds before it has a ticket)
 export const eventBusy = () => !!activeEvent || eventIncoming || state.intro;
-// the quiet spell after the creature: no new celestial event until it's over (everyday faults have their own, shorter one)
+// the quiet spell after an event: no new celestial event until it's over (everyday faults have their own, shorter one)
 export const eventsResting = () => performance.now() < state.eventsAfter;
+// and never the same kind twice in a row (the creature too): one that comes due straight after its own kind skips its turn
+let lastKind = null;
+export const eventRepeats = kind => kind === lastKind;
 export function setEventIncoming(v) {
   eventIncoming = v;
 }
@@ -53,6 +56,23 @@ export function releaseHeldEvent() {
   // once the window has faded away
   if (trigger) setTimeout(() => gen === heldGen && trigger(), 600);
 }
+// Nor does one arrive on top of a fault ticket: an event that comes due with faults open waits (eventDue, which holds
+// back new faults and ground incidents meanwhile) until the open ones are fixed or lost, then comes. Again only the
+// first waits.
+let due = null;
+export const eventDue = () => !!due;
+const faultsOpen = () => satellites.some(s => s.anomaly && !EVENT_TYPES.includes(s.anomalyType));
+export function holdForFaults(trigger) {
+  if (!faultsOpen()) return false;
+  due ||= trigger;
+  return true;
+}
+setInterval(() => {
+  if (!due || faultsOpen()) return;
+  const trigger = due;
+  due = null;
+  trigger();
+}, 1000);
 
 // Celestial events. An event marks its satellites, plays its effect in the sky and posts a CRITICAL ticket with a
 // countdown. The player answers when ready: the ticket opens the ops computer in emergency/, the matching script
@@ -104,6 +124,7 @@ export function eventTicketBody(ev) {
       : `${ev.sats.length} satellites corrupted · fault spreads in ${m}`; // a GRB arrives at light speed: the damage is already done
 }
 export function startEvent(kind, sats) {
+  lastKind = kind;
   sats.forEach(s => {
     s.anomaly = true;
     s.anomalyType = kind === 'grb' ? 'bitflip' : kind;
@@ -235,10 +256,11 @@ export function resolveEvent(saved) {
   // saved: ids of the satellites that came through
   const ev = activeEvent;
   if (!ev) return;
-  // a breather once any event is over: no new fault for 10 s, so the result is read before the next ticket arrives.
-  // After the creature, the climax, a longer one: no fault for 30 s, and no other celestial event for 2 minutes.
+  // a breather once any event is over: no new fault for 10 s, so the result is read before the next ticket arrives, and
+  // no other celestial event for 60 s, so they never come back to back. After the creature, the climax, longer ones:
+  // no fault for 30 s, and no celestial event for 100 s.
   state.faultsAfter = performance.now() + (ev.kind === 'kraken' ? 30000 : 10000);
-  if (ev.kind === 'kraken') state.eventsAfter = performance.now() + 120000;
+  state.eventsAfter = performance.now() + (ev.kind === 'kraken' ? 100000 : 60000);
   if (ev.kind === 'kraken') {
     const now = performance.now();
     kraken.tentacles.forEach(tn => {
@@ -359,6 +381,8 @@ export function resetEvents() {
   eventIncoming = false;
   held = null;
   heldGen++;
+  due = null;
+  lastKind = null;
   pulses = [];
   setSunGlow(0);
   sunOut();

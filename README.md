@@ -68,6 +68,8 @@ src/main/                  the constellation page
   dive.js                  the camera dive into the Earth (or out to space) before a science or launch window
   credits.js               credits from science, the LAUNCH button, replacing lost satellites
   anomalies.js             spawning everyday faults
+  ground.js                ground station incidents: the GROUND ISSUE button and its tickets
+  wire.js                  the NEWS ticker along the bottom: headlines, launches, stock prices, shareholders
   pacing.js                how a visit ramps up: the opening, the first event, the calm, the warm-up
   intro.js                 SUDO: the walkthrough, and its lines on launches and celestial events
   state.js                 the few values several modules share
@@ -83,6 +85,10 @@ src/repair/                the repair lab (React)
   launch/                  the replacement launch: pad, max-Q, staging, fairing, deploy
 public/fonts/              Departure Mono and IBM Plex Mono, with their licences
 scripts/check_assets.py    CI check that referenced images exist
+scripts/stocks.py          the day's closing stock prices (yfinance), run by .github/workflows/stocks.yml every weekday
+                           and saved to the data branch, where the feed reads them
+functions/sixhundred/api/feed.js
+                           Cloudflare Pages Function behind the NEWS ticker: headlines, launches, stock prices
 LESSONS_LEARNT.md          problems found while testing, and how they were fixed
 ```
 

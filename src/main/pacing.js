@@ -1,5 +1,5 @@
 import { activeFaults, scheduleAnomaly, trySpawnAnomaly } from './anomalies.js';
-import { activeEvent, eventHeld, eventIncoming, eventsResting } from './events/core.js';
+import { activeEvent, eventDue, eventHeld, eventIncoming, eventRepeats, eventsResting } from './events/core.js';
 import { scheduleKraken, triggerKraken } from './events/creature.js';
 import { scheduleDebris, triggerDebris } from './events/debris.js';
 import { scheduleFlare, triggerFlare } from './events/flare.js';
@@ -19,11 +19,13 @@ import { state } from './state.js';
 //   warm     about six minutes of single faults with 45–75 s gaps; celestial events every 2–3 minutes, and the
 //            creature can turn up a minute or two in
 //   busy     up to two faults at once, a new one every 20–40 s; events on their own schedules
+// An event never lands on top of a fault ticket: one that comes due waits for the open faults to clear. Each is
+// followed by a quiet spell with no other event, and the same kind never comes twice in a row (core.js).
 // Science requests run on their own schedule throughout.
-const EVENTS = [triggerFlare, triggerGRB, triggerDebris];
+const EVENTS = { flare: triggerFlare, grb: triggerGRB, debris: triggerDebris };
 const between = (a, b) => a + Math.random() * (b - a),
   now = () => performance.now() / 1000,
-  eventBusy = () => !!activeEvent || eventIncoming || eventHeld();
+  eventBusy = () => !!activeEvent || eventIncoming || eventHeld() || eventDue();
 let stage = null,
   until = 0, // the next fault (or the first event) comes no sooner than this
   warmEnd = 0,
@@ -54,7 +56,7 @@ function tick() {
     } else if (!groundOpen()) {
       stage = 'event';
       until = t + 10;
-      tries = [...EVENTS].sort(() => Math.random() - 0.5);
+      tries = Object.values(EVENTS).sort(() => Math.random() - 0.5);
       startGround();
     }
   } else if (stage === 'event') {
@@ -83,8 +85,9 @@ function tick() {
     if (t >= warmEnd) return goBusy();
     if (!faults.length && t >= until) trySpawnAnomaly(1);
     // an event that comes due during the quiet spell after the creature waits for it to end, rather than being skipped
+    const kinds = Object.keys(EVENTS).filter(k => !eventRepeats(k));
     if (t >= nextEvent && !eventBusy() && !eventsResting()) {
-      EVENTS[Math.floor(Math.random() * EVENTS.length)]();
+      EVENTS[kinds[Math.floor(Math.random() * kinds.length)]]();
       nextEvent = t + between(120, 180);
     }
   }
