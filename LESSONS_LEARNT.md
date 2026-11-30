@@ -444,6 +444,46 @@ SUDO, the sarcastic onboard computer, walks a first-time player through their fi
 
 **Takeaway:** don't hand-roll coordinate conversion for SVG or canvas; ask the browser. When a bug is "sometimes", look for an error that scales with position, and when fixing it, search for the same pattern elsewhere.
 
+## 25. Practice: a live news feed with no server of our own (the NEWS ticker)
+
+The ticker along the bottom (first called WIRE) shows real space headlines (LATEST), upcoming launches (COMING UP), the day's closing prices of 20 space stocks (MARKETS), and SHAREHOLDERS comments driven by how many satellites and ground stations are up. None of it needs a server we run, patch or pay for. Each piece runs on somebody's free tier, only when it's needed.
+
+**The pieces**
+
+| Piece | Runs on | When |
+|---|---|---|
+| Stock prices ([`scripts/stocks.py`](scripts/stocks.py), yfinance) | GitHub Actions | 21:30 UTC each weekday, after the US close |
+| Launches ([`scripts/launches.py`](scripts/launches.py), Launch Library 2) | GitHub Actions | 06:00 UTC every day |
+| The `data` branch | the GitHub repo | stores the two JSON files those jobs write |
+| The feed ([`functions/sixhundred/api/feed.js`](functions/sixhundred/api/feed.js)) | Cloudflare Pages Functions | when a browser asks; mostly answered from Cloudflare's cache |
+| The ticker ([`src/main/wire.js`](src/main/wire.js)) | the player's browser | while the game is open, refreshing every 10 minutes |
+
+Headlines come from the Spaceflight News API, which only collects space outlets (so no filtering by keyword) and needs no key. The feed asks it directly.
+
+**GitHub Actions is more than CI.** It's a general "when X happens, run these commands" service:
+- **The trigger (`on:`)** can be a push or pull request (the usual CI use, like `ci.yml`), a clock (`schedule:` with a cron line such as `'30 21 * * 1-5'`), or a person pressing "Run workflow" (`workflow_dispatch:`).
+- **Each run gets a fresh virtual machine** (Ubuntu) on GitHub's side. The steps check out the repo, install Python, run the script, commit the output, and then the VM is thrown away. Nothing stays running between runs.
+- **It's free** for public repos on GitHub's standard machines, it can run any language (Cloudflare's functions can't run yfinance, which is Python), and it can write back to the repo.
+- **Its limits:**
+  - **Scheduled jobs only run from the workflow file on the default branch** (`main`), so a new job does nothing until it's merged.
+  - **Scheduled runs can start late,** usually by minutes and sometimes by up to an hour when GitHub is busy. That's fine for daily data.
+  - **GitHub switches off scheduled jobs in a public repo after 60 days with no "repository activity".** Its docs don't define activity or promise a warning, and users report jobs stopping silently. "Enable workflow" on the Actions tab turns them back on. If the game goes untouched for a couple of months, prices and launches can go stale until then.
+
+**Why a separate `data` branch.** Committing the daily JSON to `main` would trigger a full Cloudflare rebuild every day and fill the history with bot commits. An orphan branch (no shared history with the code) holds only the two files. Cloudflare's branch control is set not to build it, and the feed reads the files over `raw.githubusercontent.com`. The alternatives were Cloudflare KV (cleaner, but needs an API token stored as a GitHub secret), a Gist (also needs a token), or asking Yahoo from the function (JavaScript only, and Yahoo's endpoint is unofficial and blocks Cloudflare). The branch needs no secrets at all.
+
+**Caching is what keeps it free and polite.** The function fetches each source with `cf: { cacheTtlByStatus: … }`, so Cloudflare keeps a good answer (headlines 30 min, launches and stocks an hour) and every player in that region shares it. Then `Promise.allSettled` means one failed source is left out, not the whole reply: the ticker just skips that kind of item.
+
+**Three problems found going live:**
+1. **The stock file "didn't exist"** after the job had made it. The short address (`…/600/data/stocks.json`) kept answering 404, most likely a cached "not found" from checks made before the branch existed. The full ref (`…/600/refs/heads/data/stocks.json`) worked at once and is unambiguous, so the feed uses it.
+2. **Failures were being cached.** The first version used `cacheTtl`, which keeps *every* response, errors included, for the full period. One failed request could have hidden launches for 3 hours. Now only 2xx responses are cached, and a failure is retried on the next request.
+3. **Launch Library refused Cloudflare.** It answered fine from a laptop but never from the live feed. Its free tier allows 15 requests an hour per IP address, and Cloudflare's outgoing addresses are shared with countless other sites, so that allowance is always spent. The fix moved launches to a daily GitHub job like the stocks: one request a day from GitHub, saved to the `data` branch. The ticker and the feed both drop launches whose time has passed, so a day-old list never shows a launch that's already gone.
+
+**Safety.** Headlines are third-party text, so the ticker builds its items with `textContent`, never `innerHTML`, and only makes a link when the URL starts with `http://` or `https://`. Nothing outside can inject markup or a `javascript:` link into the page.
+
+**Testing it locally.** A small Vite plugin runs the same Pages Function file under `npm run dev`, so the ticker shows real data in development, with no second copy of the code to keep in step.
+
+**Takeaway:** for small live data on a static site, "no server" usually means scheduled jobs (GitHub Actions) plus an edge function (Cloudflare) plus caching. Check what each provider allows from *where* the request comes from (shared cloud addresses get rate-limited), cache only successes, and make every source optional so one failure never blanks the feature.
+
 ---
 
 ## Checked and fine
@@ -455,4 +495,5 @@ SUDO, the sarcastic onboard computer, walks a first-time player through their fi
 ## Known issues, not fixed yet
 
 - **Debris can be won by switching tabs,** because it uses wall-clock time (see #4).
+- **The ticker's prices and launches can go stale after 60 days without repository activity,** when GitHub switches the scheduled jobs off, possibly without warning (see #25). Re-enable them on the Actions tab.
 - **Thermal and Power don't fit the repair window on small laptop screens,** so EXECUTE can be out of reach.
