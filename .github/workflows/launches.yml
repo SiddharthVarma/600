@@ -1,0 +1,34 @@
+name: Daily launches
+
+# Fetches the news ticker's upcoming launches once a day, every day, and commits them to the `data` branch next to the
+# stock prices, so main and dev never get bot commits.
+# Scheduled runs only start once this file is on the default branch; "Run workflow" on the Actions tab runs it by hand.
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  launches:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch upcoming launches
+        run: python3 scripts/launches.py "$RUNNER_TEMP/launches.json"
+
+      - name: Publish to the data branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch --depth 1 origin data; then git checkout -B data FETCH_HEAD; else git checkout --orphan data && git rm -rf --quiet .; fi
+          cp "$RUNNER_TEMP/launches.json" launches.json
+          git add launches.json
+          git diff --cached --quiet || { git commit -m "Launches $(date -u +%F)" && git push origin data; }

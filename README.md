@@ -87,6 +87,7 @@ public/fonts/              Departure Mono and IBM Plex Mono, with their licences
 scripts/check_assets.py    CI check that referenced images exist
 scripts/stocks.py          the day's closing stock prices (yfinance), run by .github/workflows/stocks.yml every weekday
                            and saved to the data branch, where the feed reads them
+scripts/launches.py        the next launches (Launch Library 2), run daily by .github/workflows/launches.yml, saved likewise
 functions/sixhundred/api/feed.js
                            Cloudflare Pages Function behind the NEWS ticker: headlines, launches, stock prices
 LESSONS_LEARNT.md          problems found while testing, and how they were fixed
