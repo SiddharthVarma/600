@@ -7,16 +7,17 @@ import { state } from './state.js';
 // NEWS: a news crawl along the bottom edge. Real headlines (LATEST), the next launches (COMING UP) and the day's closing
 // prices (MARKETS) come from api/feed (functions/sixhundred/api/feed.js); between them, SHAREHOLDERS comment on how
 // the satellites and ground stations are doing. It appears once SUDO hands over, steps aside during celestial events,
-// pauses under the pointer, and folds to its tab on a click (remembered). Each headline retires after a few showings
-// in this browser, unseen ones first; launches, prices and shareholders keep coming round. With no feed at all it
+// pauses under the pointer, and folds to its tab on a click (remembered). Headlines go unseen ones first, each resting
+// after a few showings in this browser until the rest have had theirs; launches, prices and shareholders keep coming
+// round. The feed is fetched again every 10 minutes, so new headlines arrive without a reload. With no feed at all it
 // stays hidden.
 const FEED_EVERY = 600000, // ms between feed refreshes; the server caches each source for longer anyway
   SPEED = 40, // px per second
   SHOWINGS = 3,
   PER_MARKETS = 5, // stocks per MARKETS item, rotating through the list
-  // how often each kind turns up: half headlines, a quarter prices, launches now and then, shareholders least (though
-  // they speak up at once when the fleet's state changes, or on a launch)
-  WEIGHTS = { news: 5, markets: 3.2, launch: 1.5, holders: 1 },
+  // how often each kind turns up: about one in four each for prices and launches, headlines most of the rest,
+  // shareholders least (though they speak up at once when the fleet's state changes, or on a launch)
+  WEIGHTS = { news: 5, markets: 3.8, launch: 3.8, holders: 1 },
   CURRENCY = { USD: '$', EUR: '€', CAD: 'C$' };
 
 const wire = document.createElement('div');
@@ -93,7 +94,10 @@ function item(tag, cls, ...parts) {
 }
 const make = {
   news() {
-    const fresh = (feed.news || []).filter(a => (seen[a.url] || 0) < SHOWINGS);
+    // once every headline has had its showings (a slow news day), they come round again, least shown first
+    const all = feed.news || [],
+      unretired = all.filter(a => (seen[a.url] || 0) < SHOWINGS),
+      fresh = unretired.length ? unretired : all;
     if (!fresh.length) return null;
     const a = fresh.reduce((m, b) => ((seen[b.url] || 0) < (seen[m.url] || 0) ? b : m));
     seen[a.url] = (seen[a.url] || 0) + 1;
