@@ -13,8 +13,10 @@ import { state } from './state.js';
 const FEED_EVERY = 600000, // ms between feed refreshes; the server caches each source for longer anyway
   SPEED = 40, // px per second
   SHOWINGS = 3,
-  PER_MARKETS = 7, // stocks per MARKETS item, rotating through the list
-  PATTERN = ['news', 'news', 'launch', 'news', 'holders', 'news', 'markets'],
+  PER_MARKETS = 5, // stocks per MARKETS item, rotating through the list
+  // how often each kind turns up: half headlines, a quarter prices, launches now and then, shareholders least (though
+  // they speak up at once when the fleet's state changes, or on a launch)
+  WEIGHTS = { news: 5, markets: 3.2, launch: 1.5, holders: 1 },
   CURRENCY = { USD: '$', EUR: '€', CAD: 'C$' };
 
 const wire = document.createElement('div');
@@ -29,7 +31,7 @@ const tab = wire.querySelector('.wire-tab'),
 let feed = {},
   ready = false, // the feed has something to show
   seen = remembered('sixhundred.wireSeen', {}), // headline url → times shown
-  turn = 0,
+  lastKind = null,
   launchTurn = 0,
   marketTurn = 0,
   x = 0,
@@ -161,14 +163,24 @@ function situation() {
   if (!lost) return { key: 'ground', line: `${stations}... Can we get our field engineers on this?` };
   return { key: 'few', line: 'A few satellites down... No need to panic...' };
 }
+// each item is drawn at random by WEIGHTS, never the same kind twice in a row except headlines; a kind with nothing to
+// show (no launches in the feed, say) is passed over
 function nextItem() {
   if (holdersNext) {
     holdersNext = false;
+    lastKind = 'holders';
     return make.holders();
   }
-  for (let k = 0; k < PATTERN.length; k++) {
-    const el = make[PATTERN[turn++ % PATTERN.length]]();
-    if (el) return el;
+  let kinds = Object.keys(WEIGHTS).filter(k => k === 'news' || k !== lastKind);
+  while (kinds.length) {
+    let r = Math.random() * kinds.reduce((t, k) => t + WEIGHTS[k], 0);
+    const kind = kinds.find(k => (r -= WEIGHTS[k]) < 0) ?? kinds[kinds.length - 1],
+      el = make[kind]();
+    if (el) {
+      lastKind = kind;
+      return el;
+    }
+    kinds = kinds.filter(k => k !== kind);
   }
   return make.holders();
 }
