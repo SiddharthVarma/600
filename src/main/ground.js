@@ -8,7 +8,7 @@ import { UPLINK_STATIONS } from './terminal.js';
 // station goes offline for a minute.
 // Each incident: [station, what's wrong, what's happening, the fix, its cost in credits (1 if not given)]
 const INCIDENTS = [
-  ['KOCHI', 'EQUIPMENT ROOM FLOODED', 'Monsoon water is coming in under the door. Pumps will clear it.', 'Hire a guy with a mop'],
+  ['KOCHI', 'EQUIPMENT ROOM FLOODED', 'Monsoon water is coming in under the door.', 'Hire a guy with a mop'],
   ['GOONHILLY', 'COPPER STOLEN', 'Thieves stripped the cable run overnight. The feed has no signal path.', 'Replace the cable', 3],
   ['SVALBARD', 'BEAR AT THE DISH', 'A polar bear is sniffing around the antenna. No one can reach it.', 'Fire a few warning shots'],
   ['INUVIK', 'RADOME ICED OVER', 'Ice is building on the dome and the signal is fading.', 'Switch on all hair dryers'],
@@ -22,7 +22,7 @@ const INCIDENTS = [
     2,
   ],
   ['PUNE', 'POWER CUT', "The grid's down and the generator won't start.", 'Diesel delivery', 2],
-  ['KOCHI', 'KITE IN THE BEAM', "Festival kites keep drifting across the dish's view.", 'Pay the kite patrol'],
+  ['KOCHI', 'KITE IN THE ANTENNA', 'A festival kite has got tangled in the antenna.', 'Send someone up to untangle it'],
   ['BEIJING', 'FIBRE CUT', 'A digger went through the fibre outside the gate.', 'Repair crew', 3],
   ['ADELAIDE', 'AMPLIFIER FAILED', "The receiver's low-noise amplifier has burnt out.", 'Swap in the spare', 3],
   ['TIRANE', 'MOTOR OVERHEATING', "The dish's azimuth motor is overheating mid-pass.", 'Replace the bearing', 3],
@@ -47,12 +47,13 @@ const INCIDENTS = [
   ['GOONHILLY', 'FORCED UPDATE', 'The control PC restarted to install updates mid-pass.', 'Buy the pro licence', 2],
   ['BEIJING', 'CERTIFICATE EXPIRED', "The link's security certificate lapsed at midnight and nobody renewed it.", 'Renew the certificate'],
   ['TIRANE', 'EARTHQUAKE', 'A tremor has knocked the dish off its pointing.', 'Recalibrate on a star', 2],
-  ['ADELAIDE', 'PASSWORD ON HOLIDAY', 'The only engineer who knows the admin password is on a beach in Bali.', 'Call them anyway', 3],
+  ['ADELAIDE', 'ADMIN PASSWORD MISSING', 'The only engineer who knows the admin password is on a beach in Bali.', 'Call them anyway', 3],
   ['SVALBARD', 'FOX IN THE CABLE DUCT', 'An Arctic fox has moved into the duct and is chewing through the coax.', 'Trap and release'],
 ];
 const cost = inc => inc[4] || 1,
   GRACE = 45, // seconds to fix it before the station drops
   OFFLINE = 60,
+  GAP = [60, 100], // seconds from one incident to the next, at least (they wait out events and open windows)
   between = (a, b) => (a + Math.random() * (b - a)) * 1000;
 
 // the count reads like the satellite count beside it; the button, like LAUNCH, sits with the credits it spends
@@ -187,10 +188,10 @@ setInterval(() => {
   });
   const t = performance.now();
   groundReady(t); // notes an open window even when nothing's due
-  if (!next && started) next = t + between(90, 150);
+  if (!next && started) next = t + between(...GAP);
   if (next && t >= next && quiet(t) && !groundOpen()) {
     triggerGround();
-    next = t + between(90, 150);
+    next = t + between(...GAP);
   }
   render();
 }, 1000);
