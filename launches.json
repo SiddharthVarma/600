@@ -1,15 +1,10 @@
 {
- "updated": "2026-11-30T22:17:54+00:00",
+ "updated": "2026-12-02T00:41:30+00:00",
  "launches": [
   {
-   "name": "Falcon 9 Block 5 | USSF-380",
-   "at": "2026-11-30T04:22:05Z",
+   "name": "Kinetica 1 | Tiangang Group 01",
+   "at": "2026-12-01T01:49:00Z",
    "status": "Success"
-  },
-  {
-   "name": "Kinetica 1 | Unknown Payload",
-   "at": "2026-12-01T01:45:00Z",
-   "status": "Go"
   },
   {
    "name": "Kuaizhou 11 | Unknown Payload",
@@ -17,13 +12,13 @@
    "status": "Go"
   },
   {
-   "name": "Falcon 9 Block 5 | NROL-132",
-   "at": "2026-12-02T20:30:00Z",
+   "name": "Falcon 9 Block 5 | CHORUS",
+   "at": "2026-12-04T12:55:00Z",
    "status": "Go"
   },
   {
-   "name": "Falcon 9 Block 5 | CHORUS",
-   "at": "2026-12-04T12:55:00Z",
+   "name": "Falcon 9 Block 5 | NROL-132",
+   "at": "2026-12-04T20:02:00Z",
    "status": "Go"
   },
   {
@@ -48,6 +43,11 @@
   },
   {
    "name": "Falcon 9 Block 5 | Globalstar 2-R Mission 2 (x 9)",
+   "at": "2026-12-31T00:00:00Z",
+   "status": "TBD"
+  },
+  {
+   "name": "Falcon 9 Block 5 | NROL-195",
    "at": "2026-12-31T00:00:00Z",
    "status": "TBD"
   }
