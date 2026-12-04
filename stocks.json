@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-03T21:03:50+00:00",
+ "updated": "2026-12-04T10:44:47+00:00",
  "stocks": [
   {
    "symbol": "RKLB",
@@ -51,17 +51,24 @@
    "date": "2026-12-03"
   },
   {
+   "symbol": "PL",
+   "currency": "USD",
+   "close": 12.19,
+   "change": 1.25,
+   "date": "2026-12-03"
+  },
+  {
    "symbol": "BKSY",
    "currency": "USD",
-   "close": 17.4,
-   "change": -3.2,
+   "close": 17.42,
+   "change": -3.06,
    "date": "2026-12-03"
   },
   {
    "symbol": "SPIR",
    "currency": "USD",
-   "close": 8.56,
-   "change": -1.5,
+   "close": 8.54,
+   "change": -1.73,
    "date": "2026-12-03"
   },
   {
@@ -88,37 +95,37 @@
   {
    "symbol": "NOC",
    "currency": "USD",
-   "close": 585.78,
-   "change": 3.57,
+   "close": 585.63,
+   "change": 3.54,
    "date": "2026-12-03"
   },
   {
    "symbol": "BA",
    "currency": "USD",
-   "close": 173.53,
-   "change": 0.36,
+   "close": 173.57,
+   "change": 0.39,
    "date": "2026-12-03"
   },
   {
    "symbol": "AIR.PA",
    "currency": "EUR",
-   "close": 202.85,
-   "change": 0.12,
-   "date": "2026-12-03"
+   "close": 202.75,
+   "change": -0.05,
+   "date": "2026-12-04"
   },
   {
    "symbol": "ETL.PA",
    "currency": "EUR",
-   "close": 1.73,
-   "change": -0.35,
-   "date": "2026-12-03"
+   "close": 1.71,
+   "change": -1.25,
+   "date": "2026-12-04"
   },
   {
    "symbol": "SESG.PA",
    "currency": "EUR",
-   "close": 4.68,
-   "change": -0.43,
-   "date": "2026-12-03"
+   "close": 4.74,
+   "change": 1.33,
+   "date": "2026-12-04"
   },
   {
    "symbol": "MDA.TO",
@@ -130,9 +137,9 @@
   {
    "symbol": "OHB.DE",
    "currency": "EUR",
-   "close": 219.0,
-   "change": 4.29,
-   "date": "2026-12-03"
+   "close": 216.0,
+   "change": -1.37,
+   "date": "2026-12-04"
   }
  ]
 }
