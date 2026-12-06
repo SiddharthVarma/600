@@ -9,7 +9,7 @@ import sys
 import yfinance as yf
 
 TICKERS = [
-    'RKLB', 'FLY', 'ASTS', 'IRDM', 'GSAT', 'VSAT', 'SATS', 'PL', 'BKSY', 'SPIR',
+    'SPCX', 'RKLB', 'FLY', 'ASTS', 'IRDM', 'GSAT', 'VSAT', 'SATS', 'PL', 'BKSY', 'SPIR',
     'RDW', 'LUNR', 'LMT', 'NOC', 'BA', 'AIR.PA', 'ETL.PA', 'SESG.PA', 'MDA.TO', 'OHB.DE',
 ]
 # Yahoo's suffix gives the exchange, and so the currency; plain US tickers have none

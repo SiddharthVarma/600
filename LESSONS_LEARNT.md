@@ -446,7 +446,7 @@ SUDO, the sarcastic onboard computer, walks a first-time player through their fi
 
 ## 25. Practice: a live news feed with no server of our own (the NEWS ticker)
 
-The ticker along the bottom (first called WIRE) shows real space headlines (LATEST), upcoming launches (COMING UP), the day's closing prices of 20 space stocks (MARKETS), and SHAREHOLDERS comments driven by how many satellites and ground stations are up. None of it needs a server we run, patch or pay for. Each piece runs on somebody's free tier, only when it's needed.
+The ticker along the bottom (first called WIRE) shows real space headlines (LATEST), upcoming launches (COMING UP), the day's closing prices of 21 space stocks, SpaceX among them (MARKETS), and SHAREHOLDERS comments driven by how many satellites and ground stations are up. None of it needs a server we run, patch or pay for. Each piece runs on somebody's free tier, only when it's needed.
 
 **The pieces**
 

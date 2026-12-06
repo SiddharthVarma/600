@@ -12,6 +12,7 @@ import { Thermal } from './games/thermal.jsx';
 import { ReactionWheel } from './games/wheel.jsx';
 import { Blink } from './science/blink.jsx';
 import { Survey } from './science/survey.jsx';
+import { Railyard } from './science/railyard.jsx';
 import { Transit } from './science/transit.jsx';
 import { Atmosphere } from './science/atmosphere.jsx';
 import { Galaxies } from './science/galaxies.jsx';
@@ -84,6 +85,7 @@ export function App() {
     aircraft: () => <Survey kind="aircraft" />,
     oil: () => <Survey kind="oil" />,
     darkships: () => <Survey kind="darkships" />,
+    railyard: Railyard,
     supernova: Blink,
     exoplanet: Transit,
     atmosphere: Atmosphere,
