@@ -88,6 +88,30 @@ const REQUESTS = {
       [-95, -82],
     ],
   }, // off the Galápagos
+  // each commodity has its own yard; the window shows the one picked
+  railyard: {
+    what: 'Railyard Count',
+    uni: 'London Metal Exchange',
+    to: 'earth',
+    areas: {
+      coal: [
+        [41.11, 41.15],
+        [-100.87, -100.77],
+      ], // Bailey Yard, Nebraska
+      iron: [
+        [-20.34, -20.3],
+        [118.55, 118.62],
+      ], // Port Hedland
+      copper: [
+        [-23.66, -23.62],
+        [-70.41, -70.38],
+      ], // Antofagasta
+      plut: [
+        [54.41, 54.43],
+        [-3.51, -3.49],
+      ], // Sellafield
+    },
+  },
   supernova: { what: 'Supernova Search', uni: 'University of Surrey', to: 'space' },
   exoplanet: { what: 'Exoplanet Transit Search', uni: 'University of Hawaiʻi', to: 'space' },
   // a follow-up on a planet the transit search found: offered only once there is one

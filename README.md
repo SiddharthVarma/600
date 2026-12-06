@@ -81,7 +81,7 @@ src/repair/                the repair lab (React)
   games/                   thermal, power, solar, contact, wheel, cpu, orbit, startracker
   events/                  bitflip (GRB), debris, flare
   science/                 science requests: pixel-art scenes, Earth-observation surveys, supernova, exoplanet,
-                           galaxies, interstellar tracking
+                           galaxies, interstellar tracking, railyard count
   launch/                  the replacement launch: pad, max-Q, staging, fairing, deploy
 public/fonts/              Departure Mono and IBM Plex Mono, with their licences
 scripts/check_assets.py    CI check that referenced images exist

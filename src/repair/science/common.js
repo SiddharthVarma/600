@@ -125,6 +125,69 @@ export const SCIENCE = {
     earthAt: [130, 50],
     coords: earth([-5, 2], [-95, -82]), // off the Galápagos and Ecuador
   },
+  // one request, four commodities: the main screen picks one when it opens and dives at that commodity's yard
+  railyard: {
+    signal: 'COMMODITIES DESK · RAILYARD COUNT',
+    guide: [],
+    about: 'Commodity traders count loaded wagons in rail yards from orbit, to see how much is moving before the official figures come out.',
+    uni: 'London Metal Exchange',
+    kinds: {
+      coal: {
+        title: 'COAL SHIPMENTS',
+        brief: 'Tap every wagon loaded with coal, then downlink.',
+        facts: [
+          ['Sensor', 'optical · 1.5 m/px'],
+          ['Region', 'Bailey Yard, Nebraska'],
+          ['Per wagon', '≈ 100 t'],
+        ],
+        noun: ['coal wagon', 'coal wagons'],
+        commodity: 'coal',
+        tonnes: 100,
+        earthAt: [60, 90],
+        coords: earth([41.11, 41.15], [-100.87, -100.77]),
+      },
+      iron: {
+        title: 'IRON ORE SHIPMENTS',
+        brief: 'Tap every wagon loaded with iron ore, then downlink.',
+        facts: [
+          ['Sensor', 'optical · 1.5 m/px'],
+          ['Region', 'Port Hedland, Australia'],
+          ['Per wagon', '≈ 100 t'],
+        ],
+        noun: ['iron ore wagon', 'iron ore wagons'],
+        commodity: 'iron ore',
+        tonnes: 100,
+        earthAt: [200, 130],
+        coords: earth([-20.34, -20.3], [118.55, 118.62]),
+      },
+      copper: {
+        title: 'COPPER SHIPMENTS',
+        brief: 'Tap every flat wagon carrying copper, then downlink.',
+        facts: [
+          ['Sensor', 'optical · 1.5 m/px'],
+          ['Region', 'Antofagasta, Chile'],
+          ['Per wagon', '≈ 70 t'],
+        ],
+        noun: ['copper wagon', 'copper wagons'],
+        commodity: 'copper',
+        tonnes: 70,
+        earthAt: [70, 180],
+        coords: earth([-23.66, -23.62], [-70.41, -70.38]),
+      },
+      plut: {
+        title: 'PLUTONIUM FLASKS',
+        brief: 'Tap every wagon carrying a green flask, then downlink.',
+        facts: [
+          ['Sensor', 'optical · 1.5 m/px'],
+          ['Region', 'Sellafield, UK'],
+        ],
+        noun: ['plutonium flask', 'plutonium flasks'],
+        commodity: 'plutonium',
+        earthAt: [185, 50],
+        coords: earth([54.41, 54.43], [-3.51, -3.49]),
+      },
+    },
+  },
   supernova: {
     title: 'SUPERNOVA SEARCH',
     signal: 'TRANSIENT SURVEY · ARCHIVE VS TONIGHT',
