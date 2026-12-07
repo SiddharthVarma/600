@@ -528,8 +528,7 @@ export function Launch() {
   const press = { touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' };
 
   return (
-    <>
-      <div className="eyebrow">Launch control</div>
+    <div className="launch-col" style={{ maxWidth: FIT }}>
       <h1>Replacement launch</h1>
       <div className="signal" style={{ color: 'var(--yellow)' }}>
         RIDESHARE · {COUNT} {COUNT === 1 ? 'SATELLITE' : 'SATELLITES'}
@@ -544,7 +543,6 @@ export function Launch() {
         height={BH * SCALE}
         style={{
           width: '100%',
-          maxWidth: FIT,
           display: 'block',
           imageRendering: 'pixelated',
           border: '1px solid #34403a',
@@ -579,6 +577,6 @@ export function Launch() {
           </button>
         )}
       </div>
-    </>
+    </div>
   );
 }
