@@ -1,15 +1,10 @@
 {
- "updated": "2026-12-06T14:52:01+00:00",
+ "updated": "2026-12-07T17:50:53+00:00",
  "launches": [
-  {
-   "name": "Falcon 9 Block 5 | NROL-132",
-   "at": "2026-12-05T21:00:00Z",
-   "status": "Success"
-  },
   {
    "name": "Falcon 9 Block 5 | OneWeb 21",
    "at": "2026-12-07T15:50:00Z",
-   "status": "Go"
+   "status": "Deployed"
   },
   {
    "name": "Long March 4B | Unknown Payload",
@@ -17,19 +12,24 @@
    "status": "Go"
   },
   {
-   "name": "Long March 12 | SatNet LEO Group TBD?",
-   "at": "2026-12-10T07:00:00Z",
-   "status": "TBC"
-  },
-  {
    "name": "Falcon 9 Block 5 | NROL-53",
    "at": "2026-12-10T14:01:00Z",
+   "status": "Go"
+  },
+  {
+   "name": "Long March 4B | Unknown Payload",
+   "at": "2026-12-11T03:10:00Z",
    "status": "Go"
   },
   {
    "name": "Falcon 9 Block 5 | USSF-xxx (\"TH-4\")",
    "at": "2026-12-13T00:20:00Z",
    "status": "TBC"
+  },
+  {
+   "name": "Long March 12 | SatNet LEO Group TBD?",
+   "at": "2026-12-14T07:25:00Z",
+   "status": "Go"
   },
   {
    "name": "Ariane 62 | Metop-SG B1",
