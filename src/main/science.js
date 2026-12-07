@@ -118,7 +118,7 @@ const REQUESTS = {
   atmosphere: { what: 'Exoplanet Atmosphere', uni: 'University of Hawaiʻi', to: 'space' },
   galaxies: { what: 'Galaxy Classification', uni: 'Instituto de Astrofísica de Canarias', to: 'space' },
 };
-const MAX_WAITING = 4;
+const MAX_WAITING = 3;
 const el = document.getElementById('science'),
   L = launcher('scienceFrame', 'scienceModal');
 let waiting = [],
