@@ -1,11 +1,6 @@
 {
- "updated": "2026-12-07T17:50:53+00:00",
+ "updated": "2026-12-08T17:25:39+00:00",
  "launches": [
-  {
-   "name": "Falcon 9 Block 5 | OneWeb 21",
-   "at": "2026-12-07T15:50:00Z",
-   "status": "Deployed"
-  },
   {
    "name": "Long March 4B | Unknown Payload",
    "at": "2026-12-09T23:25:00Z",
@@ -22,9 +17,14 @@
    "status": "Go"
   },
   {
-   "name": "Falcon 9 Block 5 | USSF-xxx (\"TH-4\")",
-   "at": "2026-12-13T00:20:00Z",
+   "name": "Electron | BlackSky Gen-3 6",
+   "at": "2026-12-11T06:00:00Z",
    "status": "TBC"
+  },
+  {
+   "name": "Falcon 9 Block 5 | USSF-321",
+   "at": "2026-12-13T00:20:00Z",
+   "status": "Go"
   },
   {
    "name": "Long March 12 | SatNet LEO Group TBD?",
@@ -32,22 +32,22 @@
    "status": "Go"
   },
   {
+   "name": "Falcon 9 Block 5 | USSF-xxx (\"R-8\")",
+   "at": "2026-12-16T02:35:00Z",
+   "status": "TBC"
+  },
+  {
    "name": "Ariane 62 | Metop-SG B1",
    "at": "2026-12-18T00:36:00Z",
    "status": "Go"
   },
   {
+   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
+   "at": "2026-12-18T21:14:00Z",
+   "status": "Go"
+  },
+  {
    "name": "Falcon 9 Block 5 | Amazon Leo (LF-04)",
-   "at": "2026-12-31T00:00:00Z",
-   "status": "TBD"
-  },
-  {
-   "name": "Falcon 9 Block 5 | Globalstar 2-R Mission 2 (x 9)",
-   "at": "2026-12-31T00:00:00Z",
-   "status": "TBD"
-  },
-  {
-   "name": "Falcon 9 Block 5 | NROL-195",
    "at": "2026-12-31T00:00:00Z",
    "status": "TBD"
   }
