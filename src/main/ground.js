@@ -10,10 +10,10 @@ import { UPLINK_STATIONS } from './terminal.js';
 const INCIDENTS = [
   ['KOCHI', 'EQUIPMENT ROOM FLOODED', 'Monsoon water is coming in under the door.', 'Hire a guy with a mop'],
   ['GOONHILLY', 'COPPER STOLEN', 'Thieves stripped the cable run overnight. The feed has no signal path.', 'Replace the cable', 3],
-  ['SVALBARD', 'BEAR AT THE DISH', 'A polar bear is sniffing around the antenna. No one can reach it.', 'Fire a few warning shots'],
+  ['SVALBARD', 'BEAR AT THE DISH', 'A polar bear is sniffing around the antenna. Ground ops are too scared to reach it.', 'Fire a few warning shots'],
   ['INUVIK', 'RADOME ICED OVER', 'Ice is building on the dome and the signal is fading.', 'Switch on all hair dryers'],
   ['DUBLIN', 'SEAGULL ON THE FEED', "A gull has claimed the feed horn and won't move.", 'Anti-bird spray'],
-  ['TENERIFE', 'DRONE IN THE BEAM', "Someone's holiday drone is hovering over the dish.", 'Fire an EMP', 3],
+  ['TENERIFE', 'DRONE IN THE BEAM', "Someone's drone is hovering over the dish.", 'Fire an EMP', 3],
   [
     'GOONHILLY',
     'COWS IN THE FIELD',
@@ -36,7 +36,7 @@ const INCIDENTS = [
   ],
   [
     'GAZA',
-    'MICROWAVE IN THE DATA',
+    'MICROWAVE CAUSING NOISE',
     'Someone keeps opening the staff microwave before it beeps, and the receiver picks up its waves.',
     'Buy a new microwave',
   ],

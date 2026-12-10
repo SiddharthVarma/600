@@ -981,6 +981,16 @@ body:has(.repair-modal.show) .sudo.on {
   pointer-events: none;
 }
 
+/* the creature arriving: the crawl turns the creature's purple as its text breaks up */
+.wire.glitch .wire-run,
+.wire.glitch .wire-tag {
+  color: #b06ce0;
+}
+
+.wire.glitch .wire-tab i {
+  background: #b06ce0;
+}
+
 .wire.folded {
   right: auto;
   border-right: 1px solid var(--line);

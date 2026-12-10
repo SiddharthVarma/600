@@ -18,28 +18,28 @@ const PHONE = matchMedia('(max-width: 600px) and (pointer: coarse)'),
   GROUND_AFTER = 3000, // the pause between closing the first science window and the first ground incident
   GROUND_SEEN = 'sixhundred.groundSeen',
   GROUND_LINE =
-    'Satellites are useless without the dishes that talk to them. One of ours just broke. Click GROUND ISSUE. Pay to fix it, or that station goes offline for a minute. Short on credits? Complete more hosted payload requests.';
+    'Satellites are useless without the ground stations they downlink with. One of ours just broke. Click GROUND ISSUE. Pay to fix it, or that station goes offline for a minute. Short on credits? Complete more hosted payload requests.';
 // The walkthrough: the first fault (welcome to done or failed), the first science request, then the first ground
 // station incident a few seconds after its window closes, and goodbye.
 const STEPS = {
   welcome: {
-    line: "Hi! Welcome to your first night shift in mission control. 600 satellites, one sleepy you. Nothing's on fire yet.",
+    line: "Hey! Welcome to your first night shift in mission control. 600 very expensive satellites flying in low Earth orbit, and one sleepy controller (you!) to take care of the fleet. Nothing's on fire yet.",
     next: 'ticket',
   },
   ticket: {
-    line: 'Ah. Something IS on fire. Click the red ticket, top left.',
-    nudge: "The red one. Top left. I'll wait.",
+    line: 'Oop. Something IS on fire. Click the SCID-UI alert – red ticket, top left.',
+    nudge: "We don't have all day! The red one. Top left. I'll wait.",
   },
   terminal: {
-    line: 'The STATUS line says SOLAR ARRAY MISALIGNED. Click the procedure in the terminal that fixes it.',
-    nudge: 'Misaligned array… try align_array.py.',
+    line: 'The STATUS line says SOLAR ARRAY MISALIGNED. Click the procedure in the terminal to run a fix.',
+    nudge: 'Misaligned array... try align_array.py?',
   },
   playing: {},
-  aborted: { line: 'You closed it. Run the script again before the timer runs out, or we lose that scid.' },
-  failed: { line: "And it's gone. Don't worry, there are 599 more.", next: 'science' },
+  aborted: { line: 'You closed it? Run the procedure before the timer runs out, or we lose that scid.' },
+  failed: { line: "Aaaaand it's gone. Don't worry, there are 599 more.", next: 'science' },
   done: { line: 'Nice. One down, 599 to go.', next: 'science' },
   science: {
-    line: "Not everything's on fire. Private organizations rent space on your satellites. These are optional. Nobody gets fired for ignoring requests to track penguin colonies.",
+    line: 'Not everything on board is on fire. Private organizations rent space on our satellites. These are optional. Nobody gets fired for ignoring requests to track penguin colonies.',
     next: 'hide',
   },
   sciencePlaying: {},
@@ -256,7 +256,7 @@ export function replayIntro() {
 const HINTS = [
   {
     seen: 'sixhundred.launchSeen',
-    line: "All that penguin counting paid off. 15 credits buys a rocket. Click LAUNCH up top to replace the satellites you've lost, up to four per ride.",
+    line: "All that penguin counting finally paid off. 15 credits buys a rocket launch. Click LAUNCH up top to replace the satellites you've lost, up to four per rideshare.",
     btn: () => document.getElementById('launch'),
     done: b => b.hidden || state.launch,
   },
@@ -335,7 +335,7 @@ const hintPoll = setInterval(() => {
 const TEASE_LINE =
     'The IAC still wants a second opinion on some galaxies in their latest deep field. Their astronomers say one of them looks… wrong. Click their Galaxy Classification request.',
   SPECTRUM_LINES = {
-    freon: "That's Freon. Nature doesn't make Freon. Factories do.",
+    freon: "Hang on… that's Freon. You only get that from factories. Who's building factories out there?",
     element: 'No element we know of absorbs there. I checked twice.',
   };
 const scienceCard = document.getElementById('science');
@@ -394,7 +394,8 @@ const EVENT_LINES = {
   flare:
     'Parker Solar Probe just caught a solar flare. Satellites on the sunny side are losing their radio link. Click the EMERGENCY ticket to reconnect them.',
   grb: 'Fermi just detected a gamma-ray burst. It has flipped bits in the memory of five satellites. Click the EMERGENCY ticket to fix them.',
-  debris: "NORAD is tracking debris through one of our planes. Not ours, but it's about to be our problem. Click the EMERGENCY ticket.",
+  debris:
+    "NORAD is tracking debris through one of our planes. A rival satellite blew up, but it's about to be our problem. Click the EMERGENCY ticket.",
 };
 const CORRUPTED = [
     "…I don't have a procedure for th—",

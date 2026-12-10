@@ -311,7 +311,7 @@ export function Orbit() {
   return (
     <LabLayout
       title="ORBITAL BURN"
-      signal="ORBIT DECAYING · TWO-BURN TRANSFER REQUIRED"
+      signal="ORBIT DECAYING · RAISE IT BACK UP"
       view={view}
       boxed
       brief="Drag to plot the transfer burn and execute it. Then fire the circularization burn inside the insertion window."

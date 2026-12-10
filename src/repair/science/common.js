@@ -13,11 +13,7 @@ export const SCIENCE = {
     title: 'PENGUIN COLONY TRACKING',
     signal: 'EMPEROR PENGUINS · SEA ICE SURVEY',
     brief: 'Tap each colony on the sea ice to mark it, then downlink.',
-    guide: [
-      [1, '#7a5a3c', 'Brown patches on the ice: a colony'],
-      [0, '#9aa3a6', 'Grey rock'],
-      [0, '#e8f2f6', 'Icebergs'],
-    ],
+    guide: [],
     about: "Emperor penguins breed on sea ice, which is thinning. Counting colonies from orbit shows how they're coping.",
     facts: [
       ['Sensor', 'optical · 0.5 m/px'],
@@ -32,11 +28,7 @@ export const SCIENCE = {
     title: 'WHALE POPULATION TRACKING',
     signal: 'SOUTHERN BLUE WHALES · CONSERVATION SURVEY',
     brief: 'Tap each whale to mark it, then downlink.',
-    guide: [
-      [1, '#3a5c7a', 'Long dark shape, often with a white blow'],
-      [0, '#c9c9c9', 'Boats (straight wakes)'],
-      [0, '#55704a', 'Rocks and kelp'],
-    ],
+    guide: [],
     about: "Blue whales were hunted almost to extinction. Counting them from space shows whether they're coming back.",
     facts: [
       ['Sensor', 'optical · 0.3 m/px'],
@@ -51,12 +43,8 @@ export const SCIENCE = {
     title: 'WILDFIRE HOTSPOT TRACKING',
     signal: 'AMAZON RAINFOREST · ACTIVE FIRE SURVEY',
     brief: 'Switch to thermal to see through the smoke. Tap each fire, then downlink.',
-    guide: [
-      [1, '#ff7a3a', 'Bright hotspot in thermal: an active fire'],
-      [0, '#c9a77a', 'Warm rooftops'],
-      [0, '#8a8f8a', 'Smoke (visible only)'],
-    ],
-    about: 'Most Amazon fires are set to clear forest. Fire counts show where clearing is happening this week.',
+    guide: [],
+    about: "Most Amazon fires are started on purpose, to clear land for farms. Mapping them shows where it's happening right now.",
     facts: [['Sensor', 'visible + thermal IR']],
     uni: 'Brazilian Fire Research Center',
     noun: ['fire', 'fires'],
@@ -65,14 +53,10 @@ export const SCIENCE = {
   },
   flamingos: {
     title: 'FLAMINGO FLOCK TRACKING',
-    signal: 'FLAMINGOS · SODA LAKE SURVEY',
+    signal: 'FLAMINGOS · RIFT VALLEY LAKES',
     brief: 'Tap each flock of flamingos in the shallows, then downlink.',
-    guide: [
-      [1, '#f29ab8', 'Speckled pink clusters: a flock'],
-      [0, '#d97a9a', 'Smooth pink streaks: algae'],
-      [0, '#e8e8e8', 'Steaming pools: hot springs'],
-    ],
-    about: "Flamingos feed on algae in a few salty lakes. Rising water is diluting those lakes, and counting the flocks shows which ones they're leaving.",
+    guide: [],
+    about: 'Flamingos only live on a few very salty lakes, and rising water is making them less salty. Researchers want to know where the flocks are moving to.',
     facts: [
       ['Sensor', 'optical · 0.5 m/px'],
       ['Lakes', 'East African Rift'],
