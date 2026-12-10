@@ -1,15 +1,10 @@
 {
- "updated": "2026-12-09T19:39:11+00:00",
+ "updated": "2026-12-10T21:36:47+00:00",
  "launches": [
   {
-   "name": "Long March 4B | Unknown Payload",
-   "at": "2026-12-09T23:25:00Z",
-   "status": "Go"
-  },
-  {
-   "name": "Falcon 9 Block 5 | NROL-53",
-   "at": "2026-12-10T14:00:00Z",
-   "status": "Go"
+   "name": "Long March 4B | Yaogan 56-22 to 27",
+   "at": "2026-12-09T23:27:00Z",
+   "status": "Success"
   },
   {
    "name": "Long March 4B | Unknown Payload",
@@ -17,13 +12,23 @@
    "status": "Go"
   },
   {
-   "name": "Electron | BlackSky Gen-3 6",
+   "name": "Angara 1.2 | Kosmos (Unknown Payload)",
    "at": "2026-12-11T06:00:00Z",
-   "status": "TBC"
+   "status": "Go"
+  },
+  {
+   "name": "Electron | BlackSky Gen-3 6",
+   "at": "2026-12-11T13:15:00Z",
+   "status": "Go"
+  },
+  {
+   "name": "Falcon 9 Block 5 | NROL-53",
+   "at": "2026-12-11T14:00:00Z",
+   "status": "Go"
   },
   {
    "name": "Falcon 9 Block 5 | USSF-321",
-   "at": "2026-12-13T00:20:00Z",
+   "at": "2026-12-14T00:11:00Z",
    "status": "Go"
   },
   {
@@ -37,19 +42,14 @@
    "status": "Go"
   },
   {
+   "name": "Kinetica 1 | Unknown Payload",
+   "at": "2026-12-15T03:15:00Z",
+   "status": "Go"
+  },
+  {
    "name": "Falcon 9 Block 5 | USSF-xxx (\"R-8\")",
    "at": "2026-12-16T02:35:00Z",
    "status": "TBC"
-  },
-  {
-   "name": "Smart Dragon 3 | Unknown Payload",
-   "at": "2026-12-17T02:00:00Z",
-   "status": "TBC"
-  },
-  {
-   "name": "Ariane 62 | Metop-SG B1",
-   "at": "2026-12-18T00:36:00Z",
-   "status": "Go"
   }
  ]
 }
