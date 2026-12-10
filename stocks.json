@@ -1,152 +1,152 @@
 {
- "updated": "2026-12-09T05:58:09+00:00",
+ "updated": "2026-12-10T09:51:01+00:00",
  "stocks": [
   {
    "symbol": "SPCX",
    "currency": "USD",
-   "close": 135.13,
-   "change": 5.41,
-   "date": "2026-12-08"
+   "close": 137.98,
+   "change": 2.11,
+   "date": "2026-12-09"
   },
   {
    "symbol": "RKLB",
    "currency": "USD",
-   "close": 57.14,
-   "change": 4.86,
-   "date": "2026-12-08"
+   "close": 58.06,
+   "change": 1.61,
+   "date": "2026-12-09"
   },
   {
    "symbol": "FLY",
    "currency": "USD",
-   "close": 21.45,
-   "change": 1.66,
-   "date": "2026-12-08"
+   "close": 21.0,
+   "change": -2.1,
+   "date": "2026-12-09"
   },
   {
    "symbol": "ASTS",
    "currency": "USD",
-   "close": 27.18,
-   "change": 1.08,
-   "date": "2026-12-08"
+   "close": 26.92,
+   "change": -0.96,
+   "date": "2026-12-09"
   },
   {
    "symbol": "IRDM",
    "currency": "USD",
-   "close": 46.06,
-   "change": 1.61,
-   "date": "2026-12-08"
+   "close": 46.29,
+   "change": 0.5,
+   "date": "2026-12-09"
   },
   {
    "symbol": "GSAT",
    "currency": "USD",
-   "close": 86.75,
-   "change": 0.49,
-   "date": "2026-12-08"
+   "close": 86.52,
+   "change": -0.27,
+   "date": "2026-12-09"
   },
   {
    "symbol": "VSAT",
    "currency": "USD",
-   "close": 72.39,
-   "change": 1.13,
-   "date": "2026-12-08"
+   "close": 70.31,
+   "change": -2.87,
+   "date": "2026-12-09"
   },
   {
    "symbol": "SATS",
    "currency": "USD",
-   "close": 69.76,
-   "change": -1.33,
-   "date": "2026-12-08"
+   "close": 72.22,
+   "change": 3.53,
+   "date": "2026-12-09"
   },
   {
    "symbol": "PL",
    "currency": "USD",
-   "close": 10.8,
-   "change": 0.47,
-   "date": "2026-12-08"
+   "close": 11.82,
+   "change": 9.44,
+   "date": "2026-12-09"
   },
   {
    "symbol": "BKSY",
    "currency": "USD",
-   "close": 16.07,
-   "change": 6.92,
-   "date": "2026-12-08"
+   "close": 16.81,
+   "change": 4.6,
+   "date": "2026-12-09"
   },
   {
    "symbol": "SPIR",
    "currency": "USD",
-   "close": 7.16,
-   "change": -0.14,
-   "date": "2026-12-08"
+   "close": 6.96,
+   "change": -2.79,
+   "date": "2026-12-09"
   },
   {
    "symbol": "RDW",
    "currency": "USD",
-   "close": 6.69,
-   "change": 0.9,
-   "date": "2026-12-08"
+   "close": 6.89,
+   "change": 2.99,
+   "date": "2026-12-09"
   },
   {
    "symbol": "LUNR",
    "currency": "USD",
-   "close": 9.99,
-   "change": 1.22,
-   "date": "2026-12-08"
+   "close": 10.25,
+   "change": 2.6,
+   "date": "2026-12-09"
   },
   {
    "symbol": "LMT",
    "currency": "USD",
-   "close": 623.01,
-   "change": 0.77,
-   "date": "2026-12-08"
+   "close": 621.81,
+   "change": -0.19,
+   "date": "2026-12-09"
   },
   {
    "symbol": "NOC",
    "currency": "USD",
-   "close": 573.85,
-   "change": -0.22,
-   "date": "2026-12-08"
+   "close": 572.13,
+   "change": -0.3,
+   "date": "2026-12-09"
   },
   {
    "symbol": "BA",
    "currency": "USD",
-   "close": 163.92,
-   "change": -0.65,
-   "date": "2026-12-08"
+   "close": 162.4,
+   "change": -0.93,
+   "date": "2026-12-09"
   },
   {
    "symbol": "AIR.PA",
    "currency": "EUR",
-   "close": 198.46,
-   "change": -1.19,
-   "date": "2026-12-07"
+   "close": 203.0,
+   "change": 0.64,
+   "date": "2026-12-10"
   },
   {
    "symbol": "ETL.PA",
    "currency": "EUR",
-   "close": 1.66,
-   "change": -1.63,
-   "date": "2026-12-07"
+   "close": 1.74,
+   "change": 0.11,
+   "date": "2026-12-10"
   },
   {
    "symbol": "SESG.PA",
    "currency": "EUR",
-   "close": 4.69,
-   "change": 0.3,
-   "date": "2026-12-07"
+   "close": 4.6,
+   "change": 0.13,
+   "date": "2026-12-10"
   },
   {
    "symbol": "MDA.TO",
    "currency": "CAD",
-   "close": 44.8,
-   "change": 2.03,
-   "date": "2026-12-08"
+   "close": 45.63,
+   "change": 1.85,
+   "date": "2026-12-09"
   },
   {
    "symbol": "OHB.DE",
    "currency": "EUR",
-   "close": 205.5,
-   "change": -5.73,
-   "date": "2026-12-07"
+   "close": 209.0,
+   "change": 0.48,
+   "date": "2026-12-10"
   }
  ]
 }
