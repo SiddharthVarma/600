@@ -91,7 +91,7 @@ export function triggerGround() {
     '<div class="alert-head"><span class="alert-icon">📡</span><span class="alert-app">GROUND-UI</span><span class="alert-time">now</span></div>' +
     '<div class="alert-title"></div><div class="alert-body"></div><div class="g-more"></div>' +
     `<div class="g-act"><button class="g-fix"></button><span class="g-note"></span></div>`;
-  el.querySelector('.alert-title').textContent = `GS ${inc[0]} · ${inc[1]}`;
+  el.querySelector('.alert-title').textContent = `GN ${inc[0]} · ${inc[1]}`;
   el.querySelector('.g-more').textContent = inc[2];
   el.querySelector('.g-fix').innerHTML = `${inc[3].toUpperCase()} · ${cost(inc)} ${COIN}`;
   const issue = { inc, el, left: GRACE, offline: false, born: Date.now() };
@@ -130,7 +130,7 @@ function render() {
   issues.forEach(i => {
     const fixable = !i.offline && balance() >= cost(i.inc);
     i.el.classList.toggle('crit', i.offline);
-    i.el.querySelector('.alert-title').textContent = `GS ${i.inc[0]} · ${i.offline ? 'OFFLINE' : i.inc[1]}`;
+    i.el.querySelector('.alert-title').textContent = `GN ${i.inc[0]} · ${i.offline ? 'OFFLINE' : i.inc[1]}`;
     i.el.querySelector('.alert-body').textContent = i.offline ? `Back online in ${i.left}s` : `Offline in ${i.left}s unless fixed`;
     i.el.querySelector('.g-fix').disabled = !fixable;
     const note = i.el.querySelector('.g-note');
