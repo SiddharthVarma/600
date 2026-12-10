@@ -1,7 +1,7 @@
 import { balance, COIN, spend } from './credits.js';
 import { activeEvent, eventDue, eventHeld, eventIncoming } from './events/core.js';
 import { state } from './state.js';
-import { UPLINK_STATIONS } from './terminal.js';
+import { UPLINK_STATIONS } from './stations.js';
 
 // GROUND-UI: trouble at the ground stations. The top bar counts the stations online, and a GROUND ISSUE button by the
 // credits drops the tickets down below it. An issue costs credits to fix; left alone (or with too few credits), the
@@ -182,9 +182,15 @@ const quiet = t => started && groundReady(t);
 setInterval(() => {
   issues.slice().forEach(i => {
     if (--i.left > 0) return;
-    if (i.offline) return remove(i);
+    if (i.offline) {
+      state.offlineStations.delete(i.inc[0]);
+      return remove(i);
+    }
     i.offline = true;
     i.left = OFFLINE;
+    state.offlineStations.add(i.inc[0]);
+    // the shareholders hear about it from the station's users (wire.js)
+    dispatchEvent(new CustomEvent('sixhundred:station-down', { detail: i.inc[0] }));
   });
   const t = performance.now();
   groundReady(t); // notes an open window even when nothing's due
@@ -198,6 +204,7 @@ setInterval(() => {
 export function resetGround() {
   issues.forEach(i => i.el.remove());
   issues = [];
+  state.offlineStations.clear();
   next = 0;
   toggle(false);
   render();

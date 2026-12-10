@@ -22,6 +22,7 @@ export const state = {
   teaseDue: false,
   krakenAwaitsTease: false,
   sudoSpectrum: null,
+  offlineStations: new Set(), // ground stations offline right now (ground.js), which the terminal routes around
 };
 // The creature's first appearance is a glimpse inside a galaxy classification request, and the attack never comes
 // before it. Seen once in this browser, it's done (the science window, on the same origin, records it). With no

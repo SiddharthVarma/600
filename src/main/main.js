@@ -27,7 +27,8 @@ import { resetGround, triggerGround } from './ground.js';
 import { closeScience, pushScience, resetScience, scheduleScience, scienceMessage } from './science.js';
 import { state } from './state.js';
 import { touchScroll } from '../shared/touchscroll.js';
-import { promptEl, term, termNote, termRunFile, UPLINK_STATIONS } from './terminal.js';
+import { UPLINK_STATIONS } from './stations.js';
+import { promptEl, term, termNote, termRunFile } from './terminal.js';
 import './wire.js';
 
 // phones: the same test as the phone CSS

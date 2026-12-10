@@ -3,14 +3,15 @@ import { satellites } from './constellation.js';
 import { groundUp } from './ground.js';
 import { pacingStage } from './pacing.js';
 import { state } from './state.js';
+import { STATIONS } from './stations.js';
 
 // NEWS: a news crawl along the bottom edge. Real headlines (LATEST), the next launches (COMING UP) and the day's closing
 // prices (MARKETS) come from api/feed (functions/sixhundred/api/feed.js); between them, SHAREHOLDERS comment on how
 // the satellites and ground stations are doing. It appears once SUDO hands over, steps aside during celestial events,
 // pauses under the pointer, and folds to its tab on a click (remembered). Headlines go unseen ones first, each resting
 // after a few showings in this browser until the rest have had theirs; launches, prices and shareholders keep coming
-// round. The feed is fetched again every 10 minutes, so new headlines arrive without a reload. With no feed at all it
-// stays hidden.
+// round. When a ground station goes offline, the shareholders pass on its region's complaints. The feed is fetched
+// again every 10 minutes, so new headlines arrive without a reload. With no feed at all it stays hidden.
 const FEED_EVERY = 600000, // ms between feed refreshes; the server caches each source for longer anyway
   SPEED = 40, // px per second
   SHOWINGS = 3,
@@ -55,6 +56,7 @@ let feed = {},
   band = null, // the shareholders' current mood, to notice when it changes
   recovered = false, // back to full strength after a dip, not yet remarked on
   liftoff = false, // a launch has gone up, not yet remarked on
+  stationDown = null, // a ground station that has just gone offline, not yet remarked on
   holdersNext = false,
   strange = [], // the creature's made-up headlines waiting their turn: { at, title }
   creature = false, // the creature's attack is under way
@@ -154,6 +156,11 @@ const make = {
       liftoff = false;
       return item('SHAREHOLDERS', 'holders', span('Liftoff!!! Woohoo!'));
     }
+    if (stationDown) {
+      const region = STATIONS[stationDown].region;
+      stationDown = null;
+      return item('SHAREHOLDERS', 'holders', span(`Users in ${region} are experiencing connection issues.`));
+    }
     const line = situation().line;
     recovered = false;
     return item('SHAREHOLDERS', 'holders', span(line));
@@ -215,6 +222,11 @@ function nextItem() {
 // a launch (credits.js) gets a cheer first; the new count is remarked on the next time the shareholders come round
 addEventListener('sixhundred:liftoff', () => {
   liftoff = true;
+  holdersNext = true;
+});
+// a ground station gone offline (ground.js): its region's users are heard from next
+addEventListener('sixhundred:station-down', e => {
+  stationDown = e.detail;
   holdersNext = true;
 });
 
