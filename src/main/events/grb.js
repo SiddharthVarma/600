@@ -1,4 +1,4 @@
-import { H, W, ctx, satellites } from '../constellation.js';
+import { H, W, ctx, orbitUnit, satellites } from '../constellation.js';
 import { EVENTS, activeEvent, eventBusy, eventIncoming, eventRepeats, eventsResting, holdForFaults, holdForWindow, setEventIncoming, startEvent } from './core.js';
 
 export function scheduleGRB() {
@@ -51,7 +51,7 @@ function burst() {
 // width and the tickets the top, so just outside the outer ring on the top-right diagonal.
 function spot() {
   if (W > 600) return [W - 115, 175];
-  const r = Math.min(W, H) * 0.492 + 22;
+  const r = orbitUnit() * 0.492 + 22;
   return [W / 2 + r * Math.SQRT1_2, H / 2 - r * Math.SQRT1_2];
 }
 // a pixel-art glow, dithered on a 3 px grid like the rest of the canvas

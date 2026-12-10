@@ -10,6 +10,10 @@ import { state } from './state.js';
 export const canvas = document.getElementById('constellation'),
   ctx = canvas.getContext('2d');
 export let W, H, dpr;
+// the size the Earth and the rings are drawn from: the window's shorter side, less 10% on bigger screens so the outer
+// ring has room above and below it. Phones keep the full width.
+const PHONE = matchMedia('(max-width: 600px) and (pointer: coarse)');
+export const orbitUnit = () => Math.min(W, H) * (PHONE.matches ? 1 : 0.9);
 export const satellites = Array.from({ length: 600 }, (_, i) => ({
   id: i + 1,
   a: (Math.floor(i / 10) / 60) * Math.PI * 2 + (i % 10) * 0.018,
@@ -39,7 +43,7 @@ export function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 export function point(s, t) {
-  const rr = s.r * Math.min(W, H),
+  const rr = s.r * orbitUnit(),
     angle = s.a + t * s.speed + s.phase,
     x = W * 0.5 + Math.cos(angle) * rr,
     y = H * 0.5 + Math.sin(angle) * rr;
@@ -111,7 +115,7 @@ export function draw(t) {
   ctx.clearRect(0, 0, W, H);
   drawSun(t);
   const slow = 1,
-    unit = Math.min(W, H),
+    unit = orbitUnit(),
     cx = W * 0.5,
     cy = H * 0.5;
   ctx.save();

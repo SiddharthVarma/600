@@ -1,5 +1,5 @@
 import { pushAlert, updateAlerts } from '../alerts.js';
-import { H, W, ctx, satellites, updateNetwork } from '../constellation.js';
+import { H, W, ctx, orbitUnit, satellites, updateNetwork } from '../constellation.js';
 import { kraken, releaseSatellite, setTentacleState } from './creature.js';
 import { sunOut } from './sun.js';
 import { cancelPreload, closeRepair, fadeCloseModal, launcher, preload, reveal } from '../launcher.js';
@@ -350,7 +350,7 @@ export function drawEventFx(t) {
   if (ev && ev.kind === 'debris' && ev.phase === 'pending') {
     // wreckage closes in along the threatened ring as the countdown runs down
     const mid = ev.sats[Math.floor(ev.sats.length / 2)],
-      rr = mid.r * Math.min(W, H),
+      rr = mid.r * orbitUnit(),
       dir = Math.sign(mid.speed) || 1;
     const p = Math.max(0, Math.min(1, 1 - (ev.left - (t - ev.tickAt) / 1000) / EVENTS.debris.window));
     const head = mid.a + t * mid.speed + mid.phase + dir * (1 - p) * 1.4;

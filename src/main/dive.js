@@ -1,4 +1,4 @@
-import { H, W } from './constellation.js';
+import { H, W, orbitUnit } from './constellation.js';
 import { downFor, makeFacingGlobe, spinAt } from './earth.js';
 
 // The camera move from the main screen into a science request. For Earth observation the constellation fades, the Earth
@@ -68,7 +68,7 @@ export function dive({ to, lat = 0, lon = 0 }, covered) {
   const bctx = buf.getContext('2d'),
     img = bctx.createImageData(bw, bh),
     px = img.data,
-    unit = Math.min(W, H),
+    unit = orbitUnit(),
     earthR = Math.max(19, unit * 0.052),
     streaks = Array.from({ length: 160 }, () => ({ a: Math.random() * Math.PI * 2, r: Math.random() * 0.3, v: 0.6 + Math.random() * 1.4 }));
   const t0 = performance.now() / 1000;
