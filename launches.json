@@ -1,21 +1,6 @@
 {
- "updated": "2026-12-11T22:38:16+00:00",
+ "updated": "2026-12-12T21:14:40+00:00",
  "launches": [
-  {
-   "name": "Long March 4B | Gaofen 7-02",
-   "at": "2026-12-11T03:11:00Z",
-   "status": "Success"
-  },
-  {
-   "name": "Angara 1.2 | Kosmos (Unknown Payload)",
-   "at": "2026-12-11T13:30:00Z",
-   "status": "Success"
-  },
-  {
-   "name": "Falcon 9 Block 5 | NROL-53",
-   "at": "2026-12-11T14:00:00Z",
-   "status": "Success"
-  },
   {
    "name": "Electron | BlackSky Gen-3 6",
    "at": "2026-12-13T12:15:00Z",
@@ -42,14 +27,29 @@
    "status": "Go"
   },
   {
-   "name": "Falcon 9 Block 5 | USSF-xxx (\"R-8\")",
+   "name": "Falcon 9 Block 5 | USSF-491",
    "at": "2026-12-17T02:21:00Z",
-   "status": "TBC"
+   "status": "Go"
   },
   {
    "name": "Ariane 62 | Metop-SG B1",
    "at": "2026-12-18T00:36:00Z",
    "status": "Go"
+  },
+  {
+   "name": "Falcon 9 Block 5 | Amazon Leo (LF-04)",
+   "at": "2026-12-19T08:53:00Z",
+   "status": "Go"
+  },
+  {
+   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
+   "at": "2026-12-19T16:35:00Z",
+   "status": "Go"
+  },
+  {
+   "name": "Long March 8A | SatNet LEO Group TBD?",
+   "at": "2026-12-20T23:00:00Z",
+   "status": "TBC"
   }
  ]
 }
