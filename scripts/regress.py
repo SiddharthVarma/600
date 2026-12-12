@@ -264,7 +264,7 @@ class Session:
     # a replacement launch: LAUNCH appears, dives to the pad, pays and restores on deploy
     async def launch(self):
         p = await self.page()
-        await p.evaluate('satellites[5].lost = true; satellites[6].lost = true; earn(15)')
+        await p.evaluate('satellites[5].lost = true; satellites[6].lost = true; earn(25)')
         await p.wait_for_timeout(700)
         self.note('launch', 'button shows: %s' % await p.evaluate("!document.getElementById('launch').hidden"))
         await p.evaluate("document.querySelectorAll('.sudo').forEach(e => e.remove()); document.getElementById('launch').click()")

@@ -69,7 +69,7 @@ src/main/                  the constellation page
   credits.js               credits from science, the LAUNCH button, replacing lost satellites
   anomalies.js             spawning everyday faults
   ground.js                ground station incidents: the GROUND ISSUE button and its tickets
-  wire.js                  the NEWS ticker along the bottom: headlines, launches, stock prices, shareholders
+  wire.js                  the NEWS ticker along the bottom: headlines, launches, stock prices, shareholders, requesters
   pacing.js                how a visit ramps up: the opening, the first event, the calm, the warm-up
   intro.js                 SUDO: the walkthrough, and its lines on launches and celestial events
   state.js                 the few values several modules share

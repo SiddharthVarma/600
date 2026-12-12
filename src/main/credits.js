@@ -8,7 +8,7 @@ import { state } from './state.js';
 // launch costs the same however many it carries, up to a rideshare's worth, so waiting for more losses is better value.
 const PAY_FULL = 5,
   PAY_PARTIAL = 2,
-  LAUNCH_COST = 15,
+  LAUNCH_COST = 25,
   RIDESHARE = 4;
 
 // a small pixel-art gold coin: o rim, h highlight, g gold, d shade

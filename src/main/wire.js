@@ -10,7 +10,8 @@ import { STATIONS } from './stations.js';
 // the satellites and ground stations are doing. It appears once SUDO hands over, steps aside during celestial events,
 // pauses under the pointer, and folds to its tab on a click (remembered). Headlines go unseen ones first, each resting
 // after a few showings in this browser until the rest have had theirs; launches, prices and shareholders keep coming
-// round. When a ground station goes offline, the shareholders pass on its region's complaints. The feed is fetched
+// round. When a ground station goes offline, the shareholders pass on its region's complaints; when a hosted payload
+// request is left waiting, its requester speaks up (MILITARY COMMS, ASTRO DEPT; science.js). The feed is fetched
 // again every 10 minutes, so new headlines arrive without a reload. With no feed at all it stays hidden.
 const FEED_EVERY = 600000, // ms between feed refreshes; the server caches each source for longer anyway
   SPEED = 40, // px per second
@@ -59,6 +60,7 @@ let feed = {},
   stationDown = null, // a ground station that has just gone offline, not yet remarked on
   holdersNext = false,
   strange = [], // the creature's made-up headlines waiting their turn: { at, title }
+  calls = [], // requesters' lines waiting their turn: { tag, cls, text, still }
   creature = false, // the creature's attack is under way
   glitchUntil = 0;
 
@@ -200,6 +202,12 @@ function nextItem() {
     lastKind = 'news';
     return item('LATEST', 'latest', span(due.title), span('just now', 'wire-muted'));
   }
+  calls = calls.filter(c => c.still());
+  if (calls.length) {
+    const c = calls.shift();
+    lastKind = 'call';
+    return item(c.tag, c.cls, span(c.text));
+  }
   if (holdersNext) {
     holdersNext = false;
     lastKind = 'holders';
@@ -229,6 +237,9 @@ addEventListener('sixhundred:station-down', e => {
   stationDown = e.detail;
   holdersNext = true;
 });
+
+// a requester's line (science.js) is next
+addEventListener('sixhundred:call', e => calls.push(e.detail));
 
 // the creature's headlines join the crawl from `from` ms on, `gap` ms apart
 const queueStrange = (titles, from, gap) => titles.forEach((title, i) => strange.push({ at: Date.now() + from + i * gap, title }));

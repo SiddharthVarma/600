@@ -13,7 +13,7 @@ export const STATIONS = {
   PERTH: { at: [-31.95, 115.9], region: 'Western Australia' },
   TIRANE: { at: [41.3, 19.8], region: 'the Balkans' },
   PUNE: { at: [18.5, 73.9], region: 'western India' },
-  GAZA: { at: [31.5, 34.45], region: 'the eastern Mediterranean' },
+  PALESTINE: { at: [31.5, 34.45], region: 'the eastern Mediterranean' },
   MALTA: { at: [35.9, 14.5], region: 'the Mediterranean' },
   HOUSTON: { at: [29.8, -95.4], region: 'Texas' },
   SEATTLE: { at: [47.6, -122.3], region: 'the Pacific Northwest' },

@@ -5,7 +5,7 @@ import { activeEvent } from './events/core.js';
 import { groundOpen, groundReady, triggerGround } from './ground.js';
 import { startPacing } from './pacing.js';
 import { panel } from './panel.js';
-import { pushScience, scienceWaiting } from './science.js';
+import { pushScience, scienceWaiting, teaseOverdue } from './science.js';
 import { state } from './state.js';
 
 // SUDO, the satellite's sarcastic onboard computer, walks the player through their first fault: the ticket, its
@@ -18,7 +18,7 @@ const PHONE = matchMedia('(max-width: 600px) and (pointer: coarse)'),
   GROUND_AFTER = 3000, // the pause between closing the first science window and the first ground incident
   GROUND_SEEN = 'sixhundred.groundSeen',
   GROUND_LINE =
-    'Satellites are useless without the ground stations they downlink with. One of ours just broke. Click GROUND ISSUE. Pay to fix it, or that station goes offline for a minute. Short on credits? Complete more hosted payload requests.';
+    'Satellites are useless without the ground stations they downlink with. One of ours just broke. Click GROUND ISSUE. Pay to fix it now, or that station goes offline and costs double to fix later. Short on credits? Complete more hosted payload requests.';
 // The walkthrough: the first fault (welcome to done or failed), the first science request, then the first ground
 // station incident a few seconds after its window closes, and goodbye.
 const STEPS = {
@@ -256,7 +256,7 @@ export function replayIntro() {
 const HINTS = [
   {
     seen: 'sixhundred.launchSeen',
-    line: "All that penguin counting finally paid off. 15 credits buys a rocket launch. Click LAUNCH up top to replace the satellites you've lost, up to four per rideshare.",
+    line: "All that penguin counting finally paid off. 25 credits buys a rocket launch. Click LAUNCH up top to replace the satellites you've lost, up to four per rideshare.",
     btn: () => document.getElementById('launch'),
     done: b => b.hidden || state.launch,
   },
@@ -328,12 +328,12 @@ const hintPoll = setInterval(() => {
 }, 500);
 
 // SUDO beside the science stack, never over a window or another of SUDO's lines:
-// - on the galaxy request: when the creature's turn has come but its glimpse in galaxy classification hasn't been seen
-//   (it waits for that, see creature.js), SUDO points at the request. Once a visit; gone once the request is opened,
-//   or on GOT IT.
+// - on the galaxy request with the creature's glimpse in it (the creature waits for that to be seen, see creature.js):
+//   the IAC mentions it on the news crawl as it arrives (science.js); if it's still unopened a minute on, SUDO points
+//   at it. Once a visit; gone once the request is opened, or on GOT IT.
 // - on a strange exoplanet spectrum (Freon, then an unknown element): a word once the window's closed, until GOT IT.
 const TEASE_LINE =
-    'The IAC still wants a second opinion on some galaxies in their latest deep field. Their astronomers say one of them looks… wrong. Click their Galaxy Classification request.',
+    'Hate to interrupt, but the IAC wanted a second opinion on some galaxies. Their astronomers say one of them looks… wrong. Click their Galaxy Classification request.',
   SPECTRUM_LINES = {
     freon: "Hang on… that's Freon. You only get that from factories. Who's building factories out there?",
     element: 'No element we know of absorbs there. I checked twice.',
@@ -382,7 +382,7 @@ setInterval(() => {
     if (SPECTRUM_LINES[kind]) openNudge(kind, SPECTRUM_LINES[kind]);
     return;
   }
-  if (teaseNudged || !state.krakenAwaitsTease || !scienceWaiting('galaxies')) return;
+  if (teaseNudged || !teaseOverdue()) return;
   teaseNudged = true;
   openNudge('tease', TEASE_LINE);
 }, 500);
