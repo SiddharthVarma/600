@@ -281,8 +281,7 @@ canvas {
   color: var(--danger);
 }
 
-.alert.ground.crit .g-more,
-.alert.ground.crit .g-act {
+.alert.ground.crit .g-more {
   display: none;
 }
 
@@ -981,6 +980,16 @@ body:has(.repair-modal.show) .sudo.on {
   pointer-events: none;
 }
 
+/* the creature arriving: the crawl turns the creature's purple as its text breaks up */
+.wire.glitch .wire-run,
+.wire.glitch .wire-tag {
+  color: #b06ce0;
+}
+
+.wire.glitch .wire-tab i {
+  background: #b06ce0;
+}
+
 .wire.folded {
   right: auto;
   border-right: 1px solid var(--line);
@@ -1077,6 +1086,16 @@ body:has(.repair-modal.show) .sudo.on {
 .wire-tag.holders {
   color: #c08cff;
   border-color: rgba(192, 140, 255, 0.35);
+}
+
+.wire-tag.military {
+  color: #c2c46a;
+  border-color: rgba(194, 196, 106, 0.4);
+}
+
+.wire-tag.astro {
+  color: var(--science);
+  border-color: rgba(85, 182, 255, 0.35);
 }
 
 .wire-src {

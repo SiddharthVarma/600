@@ -1,19 +1,19 @@
 import { balance, COIN, spend } from './credits.js';
 import { activeEvent, eventDue, eventHeld, eventIncoming } from './events/core.js';
 import { state } from './state.js';
-import { UPLINK_STATIONS } from './terminal.js';
+import { UPLINK_STATIONS } from './stations.js';
 
 // GROUND-UI: trouble at the ground stations. The top bar counts the stations online, and a GROUND ISSUE button by the
 // credits drops the tickets down below it. An issue costs credits to fix; left alone (or with too few credits), the
-// station goes offline for a minute.
+// station goes offline, and stays offline until it's fixed at double the price.
 // Each incident: [station, what's wrong, what's happening, the fix, its cost in credits (1 if not given)]
 const INCIDENTS = [
   ['KOCHI', 'EQUIPMENT ROOM FLOODED', 'Monsoon water is coming in under the door.', 'Hire a guy with a mop'],
   ['GOONHILLY', 'COPPER STOLEN', 'Thieves stripped the cable run overnight. The feed has no signal path.', 'Replace the cable', 3],
-  ['SVALBARD', 'BEAR AT THE DISH', 'A polar bear is sniffing around the antenna. No one can reach it.', 'Fire a few warning shots'],
+  ['SVALBARD', 'BEAR AT THE DISH', 'A polar bear is sniffing around the antenna. Ground ops are too scared to reach it.', 'Fire a few warning shots'],
   ['INUVIK', 'RADOME ICED OVER', 'Ice is building on the dome and the signal is fading.', 'Switch on all hair dryers'],
   ['DUBLIN', 'SEAGULL ON THE FEED', "A gull has claimed the feed horn and won't move.", 'Anti-bird spray'],
-  ['TENERIFE', 'DRONE IN THE BEAM', "Someone's holiday drone is hovering over the dish.", 'Fire an EMP', 3],
+  ['TENERIFE', 'DRONE IN THE BEAM', "Someone's drone is hovering over the dish.", 'Fire an EMP', 3],
   [
     'GOONHILLY',
     'COWS IN THE FIELD',
@@ -25,7 +25,7 @@ const INCIDENTS = [
   ['KOCHI', 'KITE IN THE ANTENNA', 'A festival kite has got tangled in the antenna.', 'Send someone up to untangle it'],
   ['BEIJING', 'FIBRE CUT', 'A digger went through the fibre outside the gate.', 'Repair crew', 3],
   ['ADELAIDE', 'AMPLIFIER FAILED', "The receiver's low-noise amplifier has burnt out.", 'Swap in the spare', 3],
-  ['TIRANE', 'MOTOR OVERHEATING', "The dish's azimuth motor is overheating mid-pass.", 'Replace the bearing', 3],
+  ['PALESTINE', 'MOTOR OVERHEATING', "The dish's azimuth motor is overheating mid-pass.", 'Replace the bearing', 3],
   ['INUVIK', 'ROAD SNOWED IN', "Overnight snowfall has closed the road; the ground crew can't get in.", 'Snow plough', 2],
   [
     'PERTH',
@@ -35,8 +35,8 @@ const INCIDENTS = [
     3,
   ],
   [
-    'GAZA',
-    'MICROWAVE IN THE DATA',
+    'TIRANE',
+    'MICROWAVE CAUSING NOISE',
     'Someone keeps opening the staff microwave before it beeps, and the receiver picks up its waves.',
     'Buy a new microwave',
   ],
@@ -48,11 +48,12 @@ const INCIDENTS = [
   ['BEIJING', 'CERTIFICATE EXPIRED', "The link's security certificate lapsed at midnight and nobody renewed it.", 'Renew the certificate'],
   ['TIRANE', 'EARTHQUAKE', 'A tremor has knocked the dish off its pointing.', 'Recalibrate on a star', 2],
   ['ADELAIDE', 'ADMIN PASSWORD MISSING', 'The only engineer who knows the admin password is on a beach in Bali.', 'Call them anyway', 3],
-  ['SVALBARD', 'FOX IN THE CABLE DUCT', 'An Arctic fox has moved into the duct and is chewing through the coax.', 'Trap and release'],
+  ['SVALBARD', 'FOX IN THE CABLE DUCT', 'An Arctic fox has moved into the duct and is chewing through the coax.', 'Make it a fur coat', 2],
 ];
 const cost = inc => inc[4] || 1,
+  // once it's offline, the fix costs double
+  price = i => cost(i.inc) * (i.offline ? 2 : 1),
   GRACE = 45, // seconds to fix it before the station drops
-  OFFLINE = 60,
   GAP = [60, 100], // seconds from one incident to the next, at least (they wait out events and open windows)
   between = (a, b) => (a + Math.random() * (b - a)) * 1000;
 
@@ -91,19 +92,21 @@ export function triggerGround() {
     '<div class="alert-head"><span class="alert-icon">📡</span><span class="alert-app">GROUND-UI</span><span class="alert-time">now</span></div>' +
     '<div class="alert-title"></div><div class="alert-body"></div><div class="g-more"></div>' +
     `<div class="g-act"><button class="g-fix"></button><span class="g-note"></span></div>`;
-  el.querySelector('.alert-title').textContent = `GS ${inc[0]} · ${inc[1]}`;
+  el.querySelector('.alert-title').textContent = `GN ${inc[0]} · ${inc[1]}`;
   el.querySelector('.g-more').textContent = inc[2];
-  el.querySelector('.g-fix').innerHTML = `${inc[3].toUpperCase()} · ${cost(inc)} ${COIN}`;
   const issue = { inc, el, left: GRACE, offline: false, born: Date.now() };
+  priceFix(issue);
   el.querySelector('.g-fix').onclick = () => fix(issue);
   issues.push(issue);
   shown = true;
   drop.prepend(el);
   render();
 }
+const priceFix = i => (i.el.querySelector('.g-fix').innerHTML = `${i.inc[3].toUpperCase()} · ${price(i)} ${COIN}`);
 function fix(issue) {
-  if (issue.offline || balance() < cost(issue.inc)) return;
-  spend(cost(issue.inc));
+  if (balance() < price(issue)) return;
+  spend(price(issue));
+  state.offlineStations.delete(issue.inc[0]);
   remove(issue);
 }
 function remove(issue) {
@@ -115,26 +118,31 @@ function remove(issue) {
 }
 function render() {
   const down = issues.filter(i => i.offline).length,
-    open = issues.length - down,
+    affordable = issues.some(i => balance() >= price(i)),
     n = UPLINK_STATIONS.length;
   count.textContent = `· GROUND ${n - down}/${n}`;
-  // an offline station is still an issue, so its ticket stays reachable; the button glows while one can be fixed
+  // an offline station is still an issue, so its ticket stays reachable; the button glows while one can be paid for
   btn.hidden = !issues.length;
   // rebuilt only when it changes, so a press on the dot isn't lost to it being swapped out mid-click
-  const label = `${open ? '<i></i>' : ''}${issues.length} GROUND ISSUE${issues.length > 1 ? 'S' : ''} ▾`;
+  const label = `${affordable ? '<i></i>' : ''}${issues.length} GROUND ISSUE${issues.length > 1 ? 'S' : ''} ▾`;
   if (label !== btn.dataset.label) {
     btn.dataset.label = label;
     btn.innerHTML = label;
   }
-  btn.classList.toggle('quiet', !open);
+  btn.classList.toggle('quiet', !affordable);
   issues.forEach(i => {
-    const fixable = !i.offline && balance() >= cost(i.inc);
+    const fixable = balance() >= price(i);
     i.el.classList.toggle('crit', i.offline);
-    i.el.querySelector('.alert-title').textContent = `GS ${i.inc[0]} · ${i.offline ? 'OFFLINE' : i.inc[1]}`;
-    i.el.querySelector('.alert-body').textContent = i.offline ? `Back online in ${i.left}s` : `Offline in ${i.left}s unless fixed`;
+    i.el.querySelector('.alert-title').textContent = `GN ${i.inc[0]} · ${i.offline ? 'OFFLINE' : i.inc[1]}`;
+    i.el.querySelector('.alert-body').textContent = i.offline ? 'Offline until fixed' : `Offline in ${i.left}s unless fixed`;
     i.el.querySelector('.g-fix').disabled = !fixable;
-    const note = i.el.querySelector('.g-note');
-    note.textContent = fixable ? `or offline for ${OFFLINE} s` : `Not enough credits · offline for ${OFFLINE} s`;
+    // rebuilt only when it changes, like the button above
+    const note = i.el.querySelector('.g-note'),
+      says = !fixable ? 'Not enough credits' : i.offline ? '' : `or ${cost(i.inc) * 2} ${COIN} once it's offline`;
+    if (note.dataset.says !== says) {
+      note.dataset.says = says;
+      note.innerHTML = says;
+    }
     note.classList.toggle('short', !fixable);
     const mins = Math.floor((Date.now() - i.born) / 60000);
     i.el.querySelector('.alert-time').textContent = mins >= 3 ? 'a while ago' : mins ? `${mins}m ago` : 'now';
@@ -180,11 +188,13 @@ export function startGround() {
 }
 const quiet = t => started && groundReady(t);
 setInterval(() => {
-  issues.slice().forEach(i => {
-    if (--i.left > 0) return;
-    if (i.offline) return remove(i);
+  issues.forEach(i => {
+    if (i.offline || --i.left > 0) return;
     i.offline = true;
-    i.left = OFFLINE;
+    priceFix(i);
+    state.offlineStations.add(i.inc[0]);
+    // the shareholders hear about it from the station's users (wire.js)
+    dispatchEvent(new CustomEvent('sixhundred:station-down', { detail: i.inc[0] }));
   });
   const t = performance.now();
   groundReady(t); // notes an open window even when nothing's due
@@ -198,6 +208,7 @@ setInterval(() => {
 export function resetGround() {
   issues.forEach(i => i.el.remove());
   issues = [];
+  state.offlineStations.clear();
   next = 0;
   toggle(false);
   render();

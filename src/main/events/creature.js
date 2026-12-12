@@ -1,13 +1,23 @@
-import { pushAlert, satTag } from '../alerts.js';
 import { H, W, ctx, point, satellites, updateNetwork } from '../constellation.js';
 import { state, teaseSeen } from '../state.js';
-import { activeEvent, eventBusy, eventRepeats, holdForFaults, holdForWindow, pulse, resolveEvent, startEvent } from './core.js';
+import {
+  activeEvent,
+  eventBusy,
+  eventRepeats,
+  holdForFaults,
+  holdForWindow,
+  pulse,
+  resolveEvent,
+  setEventIncoming,
+  startEvent,
+} from './core.js';
 
 // Tentacle event: no window and no procedure. Tentacles reach in from the screen edges for real satellites. Click a
 // tentacle to zap it back (it returns angrier and takes more hits); if one grabs a satellite, click the satellite fast
 // to fire its thrusters and break free before it's dragged off-screen. Drawn as chunky pixel art in a low-res buffer.
 const KPIX = 4,
-  KRAKEN_PREY = 7;
+  KRAKEN_PREY = 7,
+  OMEN_LEAD = 90000; // ms from the first warning headline on the news ticker to the attack
 const K_OUTLINE = [24, 10, 34],
   K_DARK = [74, 32, 110],
   K_BODY = [118, 58, 168],
@@ -201,7 +211,6 @@ function takeSatellite(tn, now) {
   s.anomaly = false;
   s.anomalyType = null;
   updateNetwork();
-  pushAlert({ sat: s, title: `${satTag(s)} · TAKEN`, body: 'Dragged out of orbit.', crit: true, stack: 'taken' });
   setTentacleState(tn, 'retreat', now);
   if (activeEvent && activeEvent.kind === 'kraken' && activeEvent.sats.every(x => x.lost)) resolveEvent(new Set());
 }
@@ -328,15 +337,28 @@ export function scheduleKraken() {
 } // rare, so it stays a surprise
 // The creature never comes before its glimpse in a galaxy classification request has been seen (state.js): due before
 // then, it waits (krakenAwaitsTease) for that, however long. Like every event, it doesn't arrive on top of a fault
-// ticket either (core.js).
-export function triggerKraken() {
-  if (eventRepeats('kraken')) return;
+// ticket either (core.js). Once it's clear to come, the news turns strange first: the ticker runs its warning headlines
+// (wire.js) and the attack follows OMEN_LEAD later, with no other event, fault or ground incident arriving meanwhile.
+// now: skip the warning (for testing from the console).
+let omen = 0;
+export function triggerKraken(now = false) {
+  if (omen || eventRepeats('kraken')) return;
   if (!teaseSeen()) {
     state.krakenAwaitsTease = true;
     return;
   }
   state.krakenAwaitsTease = false;
   if (eventBusy() || holdForWindow(triggerKraken) || holdForFaults(triggerKraken)) return;
+  if (now === true) return arrive();
+  setEventIncoming(true);
+  dispatchEvent(new Event('sixhundred:creature-stirs'));
+  omen = setTimeout(arrive, OMEN_LEAD);
+}
+function arrive() {
+  omen = 0;
+  // a window opened during the warning: it comes once that closes
+  if (holdForWindow(arrive)) return;
+  setEventIncoming(false);
   // prey only from rings 7 and 9: they orbit the same way, so tentacles chasing them don't sweep into each other
   const pool = satellites.filter(s => !s.lost && !s.anomaly && !s.rejoining && (s.ring === 7 || s.ring === 9)),
     picked = [];
@@ -351,6 +373,8 @@ setInterval(() => {
 }, 1000);
 
 export function resetCreature() {
+  clearTimeout(omen);
+  omen = 0;
   state.krakenAwaitsTease = false;
   kraken.tentacles = [];
   kraken.sparks = [];

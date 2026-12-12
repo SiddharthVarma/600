@@ -1,6 +1,7 @@
 import { EVENTS, runEmergency, windowsBlocked } from './events/core.js';
 import { cancelRepairPreload, loadRepair, showRepair } from './launcher.js';
 import { state } from './state.js';
+import { nearestStation, UPLINK_STATIONS } from './stations.js';
 
 // Command terminal in the investigation panel: each repair is a procedure script. Clicking a file types and runs it;
 // the right script for the fault hands over to the repair lab, any other is rejected.
@@ -67,6 +68,15 @@ async function termType(prefix, cmd, run) {
   return true;
 }
 const fsw = s => `4.${8 + (s.id % 7)}.${s.id % 13}`; // each satellite always reports the same flight software version
+// the station a satellite is reached through: its own, or while that one's offline, the nearest that isn't. A reroute
+// costs a few seconds: a pause on connecting, and a slower procedure log.
+const REROUTE_PAUSE = 2000,
+  REROUTE_SLOWER = 1.5;
+function route(s) {
+  const home = UPLINK_STATIONS[s.id % UPLINK_STATIONS.length],
+    via = state.offlineStations.has(home) ? nearestStation(home, state.offlineStations) : home;
+  return { home, via, rerouted: via !== home };
+}
 // Phones only (same test as the phone CSS): the terminal grows inside the scrolling panel instead of scrolling itself.
 const PHONE = matchMedia('(max-width: 600px) and (pointer: coarse)');
 export function termLine(html, cls = '') {
@@ -110,10 +120,16 @@ export async function termReset(s) {
   if (!(await termType(HOME_PROMPT, `ssh ops@sat-${id}`, run))) return;
   await sleep(250);
   if (run !== termRun) return;
-  termLine(`sshing into SAT ${id} via ${UPLINK_STATIONS[s.id % UPLINK_STATIONS.length]}…`, 'term-muted');
+  const r = route(s);
+  termLine(`sshing into SAT ${id} via ${r.home}…`, 'term-muted');
   await sleep(400);
   if (run !== termRun) return;
-  termLine(`connected · fsw ${fsw(s)}`, 'term-muted');
+  if (r.rerouted) {
+    termLine(`${r.home} offline · rerouting via ${r.via}…`, 'term-warn');
+    await sleep(REROUTE_PAUSE);
+    if (run !== termRun) return;
+  }
+  termLine(`connected${r.rerouted ? ` via ${r.via}` : ''} · fsw ${fsw(s)}`, 'term-muted');
   await sleep(150);
   if (run !== termRun) return;
   if (!(await termType(`<span class="term-prompt">ops@sat-${id}:~$</span> `, 'cd procedures', run))) return;
@@ -170,29 +186,7 @@ function telemetryTail(s) {
   if (fault) termLine(`${t(0)}  ${FAULT_SUBSYSTEM[s.anomalyType].padEnd(5)} ${fault}`, 'term-warn');
   else termLine(`${t(0)}  all subsystems nominal`, 'term-ok');
 }
-export const UPLINK_STATIONS = [
-  'SVALBARD',
-  'INUVIK',
-  'KOCHI',
-  'DUBLIN',
-  'TENERIFE',
-  'BEIJING',
-  'GOONHILLY',
-  'ADELAIDE',
-  'PERTH',
-  'TIRANE',
-  'PUNE',
-  'GAZA',
-  'MALTA',
-  'HOUSTON',
-  'SEATTLE',
-  'SANTIAGO',
-  'SAO PAULO',
-  'ABUJA',
-  'DAR ES SALAAM',
-  'DURBAN',
-];
-function procedureLog(s, accepted) {
+function procedureLog(s, accepted, r) {
   // what a procedure prints on its way to the satellite
   const id = String(s.id).padStart(3, '0'),
     tc = () =>
@@ -205,7 +199,10 @@ function procedureLog(s, accepted) {
     [`scid globals loaded · SAT ${id} · fsw ${fsw(s)}`, 'term-muted'],
     [`s3://600-ops/sat-${id}/procedures.db found`, 'term-muted'],
     [`POST /api/sat/${id}/session  201`, 'term-muted'],
-    [`uplink via ${UPLINK_STATIONS[s.id % UPLINK_STATIONS.length]} · elev ${18 + Math.floor(Math.random() * 60)}°`, 'term-muted'],
+    [
+      `uplink via ${r.via} · elev ${18 + Math.floor(Math.random() * 60)}°${r.rerouted ? ' · rerouted' : ''}`,
+      r.rerouted ? 'term-warn' : 'term-muted',
+    ],
     [`POST /api/sat/${id}/tc  201`, 'term-muted'],
   ];
   if (accepted)
@@ -241,8 +238,9 @@ export async function termRunFile(file) {
   const type = SCRIPTS[file],
     accepted = s.anomaly && s.anomalyType === type;
   if (accepted) loadRepair(type); // the repair lab downloads and compiles behind the log, so it is ready when the log finishes
-  for (const [text, cls] of procedureLog(s, accepted)) {
-    await sleep(90 + Math.random() * 160);
+  const r = route(s);
+  for (const [text, cls] of procedureLog(s, accepted, r)) {
+    await sleep((90 + Math.random() * 160) * (r.rerouted ? REROUTE_SLOWER : 1));
     if (run !== termRun) return cancelRepairPreload();
     termLine(text, cls);
   }

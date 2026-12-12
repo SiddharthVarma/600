@@ -118,7 +118,47 @@ const REQUESTS = {
   atmosphere: { what: 'Exoplanet Atmosphere', uni: 'University of Hawaiʻi', to: 'space' },
   galaxies: { what: 'Galaxy Classification', uni: 'Instituto de Astrofísica de Canarias', to: 'space' },
 };
-const MAX_WAITING = 4;
+const MAX_WAITING = 3;
+// Some requesters speak up on the news crawl (wire.js) while their request waits unopened: the first line CALL_AFTER s
+// in, the next CALL_AGAIN s after that. The wait only counts while the request could be opened. {planet} is the planet
+// being followed up.
+const CALL_AFTER = 20,
+  CALL_AGAIN = 60,
+  CALLS = {
+    aircraft: {
+      tag: 'MILITARY COMMS',
+      cls: 'military',
+      lines: ["Sergeant John G here. These jets aren't going to count themselves!", 'ARGH! Get me those airplane counts, STAT!'],
+    },
+    supernova: {
+      tag: 'ASTRO DEPT',
+      cls: 'astro',
+      lines: [
+        'PhD students at Surrey humbly ask for help finding their supernova. Their grants depend on it.',
+        'The Surrey PhD students have stopped sleeping. Any news on that supernova?',
+      ],
+    },
+    exoplanet: {
+      tag: 'ASTRO DEPT',
+      cls: 'astro',
+      lines: ['Astronomers in Hawaiʻi are waiting on our data to find their next planet.', 'Hawaiʻi is still waiting on that light curve.'],
+    },
+    atmosphere: {
+      tag: 'ASTRO DEPT',
+      cls: 'astro',
+      lines: ['Hawaiʻi wants to know what the air is like on {planet}.', "Still no word on {planet}'s atmosphere."],
+    },
+    interstellar: {
+      tag: 'ASTRO DEPT',
+      cls: 'astro',
+      lines: ['The IAC is tracking something passing through the solar system and needs our eyes on it.'],
+    },
+    galaxies: { tag: 'ASTRO DEPT', cls: 'astro', lines: ['The IAC has a fresh batch of galaxies to sort.'] },
+  },
+  // a galaxy request with the creature's glimpse still to be seen says so as soon as it arrives, and SUDO (intro.js)
+  // follows up once it's waited TEASE_NUDGE s
+  TEASE_CALL = 'The IAC wants a second opinion on their latest deep field. One of the galaxies looks… wrong.',
+  TEASE_NUDGE = 60;
 const el = document.getElementById('science'),
   L = launcher('scienceFrame', 'scienceModal');
 let waiting = [],
@@ -146,11 +186,42 @@ export function pushScience(kind, force = false) {
   kind = REQUESTS[kind] ? kind : free[Math.floor(Math.random() * free.length)];
   if (!kind || waiting.length >= MAX_WAITING || waiting.some(r => r.kind === kind)) return;
   if (kind === 'atmosphere' && !planet) return;
-  waiting.push({ kind, ...REQUESTS[kind], sat: hostSat(), planet: kind === 'atmosphere' ? planet : null });
+  const r = { kind, ...REQUESTS[kind], sat: hostSat(), planet: kind === 'atmosphere' ? planet : null, waited: 0, said: 0 };
+  waiting.push(r);
+  if (kind === 'galaxies' && !teaseSeen()) {
+    r.teased = true;
+    call(r, CALLS.galaxies, TEASE_CALL);
+  }
   render(true);
 }
 // whether a request of this kind is in the stack, waiting to be opened
 export const scienceWaiting = kind => waiting.some(r => r.kind === kind);
+// the creature's galaxy request, never opened, and left a while
+export const teaseOverdue = () => waiting.some(r => r.teased && !r.opened && r.waited >= TEASE_NUDGE);
+// a line for the crawl, dropped if the request has been opened or done by the time its turn comes
+function call(r, { tag, cls }, line) {
+  const text = line.replaceAll('{planet}', r.planet?.name),
+    still = () => waiting.includes(r) && !r.opened;
+  dispatchEvent(new CustomEvent('sixhundred:call', { detail: { tag, cls, text, still } }));
+}
+// the stack can be opened: not during SUDO's walkthrough or an emergency, nor with a window open or the dive under way
+const openable = () =>
+  !state.intro &&
+  !state.sudoScience &&
+  !state.science &&
+  !state.launch &&
+  !windowsBlocked() &&
+  !diving() &&
+  !document.querySelector('.repair-modal.show');
+setInterval(() => {
+  if (!openable()) return;
+  waiting.forEach(r => {
+    r.waited++;
+    const c = CALLS[r.kind],
+      due = c && !r.teased && !r.opened && r.said < c.lines.length && r.waited >= CALL_AFTER + r.said * CALL_AGAIN;
+    if (due) call(r, c, c.lines[r.said++]);
+  });
+}, 1000);
 export function scheduleScience() {
   setTimeout(
     () => {
@@ -164,6 +235,7 @@ function openRequest(r) {
   if (diving() || windowsBlocked()) return;
   if (!r.sat || r.sat.lost) r.sat = hostSat();
   opened = r;
+  r.opened = true; // its requester goes quiet
   expanded = false;
   state.science = true; // from the dive on, celestial events wait for this window to close
   render();

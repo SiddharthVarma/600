@@ -230,8 +230,9 @@ class Session:
     # the creature: corrupts SUDO, sends tentacles, and leaves
     async def creature(self):
         p = await self.page()
-        # the creature waits until its glimpse in galaxy classification has been seen: count it as seen
-        await p.evaluate("localStorage.setItem('sixhundred.thingSeen', '1'); triggerKraken()")
+        # the creature waits until its glimpse in galaxy classification has been seen: count it as seen. true skips the
+        # news ticker's minute and a half of warning headlines
+        await p.evaluate("localStorage.setItem('sixhundred.thingSeen', '1'); triggerKraken(true)")
         await p.wait_for_timeout(4500)
         self.note('creature', 'tentacles out: %s, sudo corrupted: %s' % (
             await p.evaluate('kraken.tentacles.length > 0'), await self.exists(p, '.sudo-corrupt')))
@@ -263,7 +264,7 @@ class Session:
     # a replacement launch: LAUNCH appears, dives to the pad, pays and restores on deploy
     async def launch(self):
         p = await self.page()
-        await p.evaluate('satellites[5].lost = true; satellites[6].lost = true; earn(15)')
+        await p.evaluate('satellites[5].lost = true; satellites[6].lost = true; earn(25)')
         await p.wait_for_timeout(700)
         self.note('launch', 'button shows: %s' % await p.evaluate("!document.getElementById('launch').hidden"))
         await p.evaluate("document.querySelectorAll('.sudo').forEach(e => e.remove()); document.getElementById('launch').click()")

@@ -236,6 +236,23 @@ input {
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
 }
 
+/* launch control: one column the width of the view, centred, like the phone layout */
+.launch-col {
+  margin: 0 auto;
+}
+
+.launch-col .instructions {
+  max-width: none;
+}
+
+@media not all and (max-width: 600px) and (pointer: coarse) {
+  .launch-col .actions .action:only-child {
+    width: 100%;
+    padding: 14px;
+    font-size: 15px;
+  }
+}
+
 .actions {
   display: flex;
   gap: 10px;

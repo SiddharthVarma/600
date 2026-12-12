@@ -3,14 +3,16 @@ import { satellites } from './constellation.js';
 import { groundUp } from './ground.js';
 import { pacingStage } from './pacing.js';
 import { state } from './state.js';
+import { STATIONS } from './stations.js';
 
 // NEWS: a news crawl along the bottom edge. Real headlines (LATEST), the next launches (COMING UP) and the day's closing
 // prices (MARKETS) come from api/feed (functions/sixhundred/api/feed.js); between them, SHAREHOLDERS comment on how
 // the satellites and ground stations are doing. It appears once SUDO hands over, steps aside during celestial events,
 // pauses under the pointer, and folds to its tab on a click (remembered). Headlines go unseen ones first, each resting
 // after a few showings in this browser until the rest have had theirs; launches, prices and shareholders keep coming
-// round. The feed is fetched again every 10 minutes, so new headlines arrive without a reload. With no feed at all it
-// stays hidden.
+// round. When a ground station goes offline, the shareholders pass on its region's complaints; when a hosted payload
+// request is left waiting, its requester speaks up (MILITARY COMMS, ASTRO DEPT; science.js). The feed is fetched
+// again every 10 minutes, so new headlines arrive without a reload. With no feed at all it stays hidden.
 const FEED_EVERY = 600000, // ms between feed refreshes; the server caches each source for longer anyway
   SPEED = 40, // px per second
   SHOWINGS = 3,
@@ -19,6 +21,20 @@ const FEED_EVERY = 600000, // ms between feed refreshes; the server caches each 
   // shareholders least (though they speak up at once when the fleet's state changes, or on a launch)
   WEIGHTS = { news: 5, markets: 3.8, launch: 3.8, holders: 1 },
   CURRENCY = { USD: '$', EUR: '€', CAD: 'C$' };
+// The creature in the news: made-up headlines, shown as LATEST like the real ones. In the minute and a half before it
+// attacks (creature.js), the warnings, the last landing just before it; as it arrives, the crawl glitches for a few
+// seconds before stepping aside; once it's gone, the aftermath.
+const OMENS = [
+    'Sleep clinics report surge in identical nightmares',
+    'Children\'s drawings of "the thing in the sky" baffle teachers',
+    'Astronomers say several stars appear "in the wrong place"',
+  ],
+  AFTERMATH = [
+    'New cults spring up worldwide after night-sky sightings',
+    'Space agencies deny alien involvement, blame lost satellites on faulty hardware',
+  ],
+  GLITCH_FOR = 3000,
+  NOISE = '░▒▓█';
 
 const wire = document.createElement('div');
 wire.className = 'wire';
@@ -41,7 +57,12 @@ let feed = {},
   band = null, // the shareholders' current mood, to notice when it changes
   recovered = false, // back to full strength after a dip, not yet remarked on
   liftoff = false, // a launch has gone up, not yet remarked on
-  holdersNext = false;
+  stationDown = null, // a ground station that has just gone offline, not yet remarked on
+  holdersNext = false,
+  strange = [], // the creature's made-up headlines waiting their turn: { at, title }
+  calls = [], // requesters' lines waiting their turn: { tag, cls, text, still }
+  creature = false, // the creature's attack is under way
+  glitchUntil = 0;
 
 function remembered(key, fallback) {
   try {
@@ -137,6 +158,11 @@ const make = {
       liftoff = false;
       return item('SHAREHOLDERS', 'holders', span('Liftoff!!! Woohoo!'));
     }
+    if (stationDown) {
+      const region = STATIONS[stationDown].region;
+      stationDown = null;
+      return item('SHAREHOLDERS', 'holders', span(`Users in ${region} are experiencing connection issues.`));
+    }
     const line = situation().line;
     recovered = false;
     return item('SHAREHOLDERS', 'holders', span(line));
@@ -170,6 +196,18 @@ function situation() {
 // each item is drawn at random by WEIGHTS, never the same kind twice in a row except headlines; a kind with nothing to
 // show (no launches in the feed, say) is passed over
 function nextItem() {
+  const due = strange.find(s => Date.now() >= s.at);
+  if (due) {
+    strange = strange.filter(s => s !== due);
+    lastKind = 'news';
+    return item('LATEST', 'latest', span(due.title), span('just now', 'wire-muted'));
+  }
+  calls = calls.filter(c => c.still());
+  if (calls.length) {
+    const c = calls.shift();
+    lastKind = 'call';
+    return item(c.tag, c.cls, span(c.text));
+  }
   if (holdersNext) {
     holdersNext = false;
     lastKind = 'holders';
@@ -194,6 +232,34 @@ addEventListener('sixhundred:liftoff', () => {
   liftoff = true;
   holdersNext = true;
 });
+// a ground station gone offline (ground.js): its region's users are heard from next
+addEventListener('sixhundred:station-down', e => {
+  stationDown = e.detail;
+  holdersNext = true;
+});
+
+// a requester's line (science.js) is next
+addEventListener('sixhundred:call', e => calls.push(e.detail));
+
+// the creature's headlines join the crawl from `from` ms on, `gap` ms apart
+const queueStrange = (titles, from, gap) => titles.forEach((title, i) => strange.push({ at: Date.now() + from + i * gap, title }));
+addEventListener('sixhundred:creature-stirs', () => queueStrange(OMENS, 0, 20000));
+// as it arrives, the text on the crawl turns to noise, more of it each moment, then puts itself back once out of sight
+function glitch() {
+  const nodes = [...run.querySelectorAll('span, a')].filter(n => !n.childElementCount),
+    was = nodes.map(n => n.textContent),
+    t0 = Date.now();
+  wire.classList.add('glitch');
+  const timer = setInterval(() => {
+    const p = 0.1 + (0.5 * (Date.now() - t0)) / GLITCH_FOR;
+    nodes.forEach((n, i) => (n.textContent = Array.from(was[i], c => (c.trim() && Math.random() < p ? NOISE[Math.floor(Math.random() * NOISE.length)] : c)).join('')));
+  }, 90);
+  setTimeout(() => {
+    clearInterval(timer);
+    nodes.forEach((n, i) => (n.textContent = was[i]));
+    wire.classList.remove('glitch');
+  }, GLITCH_FOR + 600);
+}
 
 // shown once SUDO has handed over and the feed has something; out of the way while a celestial event plays out.
 // When the shareholders' mood changes, they speak next.
@@ -201,7 +267,14 @@ setInterval(() => {
   const on = ready && !!pacingStage() && !state.intro;
   wire.hidden = !on;
   document.body.classList.toggle('wire-on', on);
-  wire.classList.toggle('quiet', !!activeEvent);
+  const attack = activeEvent?.kind === 'kraken';
+  if (attack && !creature) {
+    glitchUntil = Date.now() + GLITCH_FOR;
+    if (!wire.hidden) glitch();
+  }
+  if (!attack && creature) queueStrange(AFTERMATH, 30000, 60000);
+  creature = attack;
+  wire.classList.toggle('quiet', !!activeEvent && Date.now() >= glitchUntil);
   const key = situation().key;
   if (band && key !== band) {
     holdersNext = true;

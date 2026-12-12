@@ -268,6 +268,42 @@ function penguins(B, r) {
     }
     targets.push({ x, y, birds });
   }
+  // A saucer half-buried in the shelf ice, in every pass: snow drifted over one side, a few of its lights still on, and
+  // a penguin standing on the dome. Never a target or a decoy.
+  {
+    let spot = null;
+    for (let k = 0; k < 300 && !spot; k++) {
+      const x = 30 + r() * (BW - 60),
+        y = 18 + r() * 20;
+      if (y < coast(Math.round(x)) - 18 && free(x, y, 24)) spot = [x, y];
+    }
+    if (spot) {
+      const [ux, uy] = spot,
+        R = 13;
+      // its shadow on the snow, down and to the right of the sun
+      for (let y = -R; y <= R + 3; y++)
+        for (let x = -R; x <= R + 3; x++) if (Math.hypot(x - 2, y - 2) <= R) setBase(ux + x, uy + y, pick(ICE, 0.22, ux + x, uy + y));
+      for (let y = -R; y <= R; y++)
+        for (let x = -R; x <= R; x++) {
+          const d = Math.hypot(x, y),
+            drift = (x * 0.8 + y * 0.6) / R + (sh((ux + x) / 2.5, (uy + y) / 2.5) - 0.5) * 0.9;
+          if (d > R) continue;
+          if (drift >= 0.3) {
+            setBase(ux + x, uy + y, pick(ICE, drift < 0.55 ? 0.45 : 0.75, ux + x, uy + y)); // the drift, shading into the shelf
+            continue;
+          }
+          // the hull: its rim (sunlit on the top left), a seam round it, and the dome
+          let c = [124, 132, 146];
+          if (d > R - 1.2) c = x + y < -3 ? [190, 198, 210] : [66, 70, 82];
+          else if (Math.abs(d - 8.5) < 0.6) c = [90, 96, 108];
+          else if (d < 5) c = x + y < -1 ? [222, 230, 240] : [156, 164, 178];
+          if (Math.abs(d - 8.5) < 0.7 && ((Math.atan2(y, x) * 6) / Math.PI) % 2 > 1.7) c = [140, 236, 196]; // lights
+          setBase(ux + x, uy + y, c);
+        }
+      setBase(ux - 1, uy - 1, [18, 20, 26]); // the penguin on the dome
+      setBase(ux - 1, uy - 2, [240, 240, 236]);
+    }
+  }
   const floes = Array.from({ length: 16 }, () => {
     const x = r() * BW,
       e = edge(Math.round(x));
@@ -531,6 +567,24 @@ function whales(B, r) {
   };
 }
 
+// The snake in thermal: a plain dark body, thick through the middle with a broad head and a long tapering tail, that
+// creeps forward while its curves travel back along it. It crosses the view in about a minute, then starts over.
+function drawBoa(put, boa, t) {
+  const L = 60,
+    go = ((t * 1.3) % 80) + 20,
+    ca = Math.cos(boa.a),
+    sa = Math.sin(boa.a),
+    hx = boa.x + ca * go,
+    hy = boa.y + sa * go;
+  for (let s = 0; s < L; s += 0.5) {
+    const side = Math.sin(t * 1.8 - s * 0.26) * 3.2 * Math.min(1, s / 8),
+      x = hx - ca * s - sa * side,
+      y = hy - sa * s + ca * side,
+      w = s < 4 ? 3 : s > L - 18 ? 0.7 + (2 * (L - s)) / 18 : 2.7;
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -3; dx <= 3; dx++) if (dx * dx + dy * dy <= w * w) put(x + dx, y + dy, s < 4 ? [7, 11, 32] : [3, 6, 22]);
+  }
+}
 function wildfire(B, r) {
   const { setBase, put, fb, base } = B,
     n = makeNoise(r() * 1000),
@@ -641,6 +695,15 @@ function wildfire(B, r) {
       continue;
     targets.push({ x, y, size: 1.2 + r() * 1.6, ph: r() * 10, puffs: [], seed: rng(Math.floor(r() * 1e9)) });
   }
+  // A giant snake in the forest, in every pass, seen only in thermal: cold-blooded, it's no warmer than the air, so it
+  // shows darker than the sun-warmed canopy. It heads across the view, clear of the fires. Never a target or a decoy.
+  let boa = null;
+  for (let k = 0; k < 400 && !boa; k++) {
+    const x = 40 + r() * (BW - 80),
+      y = 20 + r() * (BH - 40);
+    if (kind[Math.round(y) * BW + Math.round(x)] === 0 && targets.every(f => Math.hypot(f.x - x, f.y - y) > 30))
+      boa = { x, y, a: Math.atan2(BH / 2 - y, BW / 2 - x) + (r() - 0.5) * 0.8 };
+  }
   // clouds hide nothing, but look like smoke
   const clouds = Array.from({ length: 2 }, () => ({ x: r() * BW, y: r() * BH, r: 8 + r() * 6 }));
   const cloudX = (c, t) => ((c.x + t * 2) % (BW + 30)) - 15;
@@ -680,6 +743,7 @@ function wildfire(B, r) {
               );
             put(x, y, c);
           }
+        if (boa) drawBoa(put, boa, t);
         clouds.forEach(c => blob(cloudX(c, t), c.y, c.r, (px, py, d) => put(px, py, [10, 12, 36], 0.7 * (1 - d)), sh, 0.5));
         targets.forEach(f => {
           const fl = 1 + Math.sin(t * 9 + f.ph) * 0.15;
