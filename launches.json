@@ -1,14 +1,9 @@
 {
- "updated": "2026-12-12T21:14:40+00:00",
+ "updated": "2026-12-13T20:35:42+00:00",
  "launches": [
   {
-   "name": "Electron | BlackSky Gen-3 6",
-   "at": "2026-12-13T12:15:00Z",
-   "status": "Go"
-  },
-  {
    "name": "Falcon 9 Block 5 | USSF-321",
-   "at": "2026-12-14T00:11:00Z",
+   "at": "2026-12-14T02:10:58Z",
    "status": "Go"
   },
   {
@@ -17,13 +12,18 @@
    "status": "Go"
   },
   {
-   "name": "HASTE | Blizzard",
-   "at": "2026-12-14T17:30:00Z",
+   "name": "Electron | BlackSky Gen-3 6",
+   "at": "2026-12-14T12:00:00Z",
    "status": "Go"
   },
   {
    "name": "Kinetica 1 | Unknown Payload",
    "at": "2026-12-15T03:15:00Z",
+   "status": "Go"
+  },
+  {
+   "name": "HASTE | Blizzard",
+   "at": "2026-12-15T17:30:00Z",
    "status": "Go"
   },
   {
