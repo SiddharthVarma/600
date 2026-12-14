@@ -1,29 +1,29 @@
 {
- "updated": "2026-12-13T20:35:42+00:00",
+ "updated": "2026-12-14T23:51:07+00:00",
  "launches": [
   {
    "name": "Falcon 9 Block 5 | USSF-321",
    "at": "2026-12-14T02:10:58Z",
-   "status": "Go"
+   "status": "Success"
   },
   {
-   "name": "Long March 12 | SatNet LEO Group TBD?",
+   "name": "Long March 12 | SatNet LEO Group 31",
    "at": "2026-12-14T07:25:00Z",
-   "status": "Go"
+   "status": "Success"
   },
   {
-   "name": "Electron | BlackSky Gen-3 6",
-   "at": "2026-12-14T12:00:00Z",
-   "status": "Go"
+   "name": "Electron | Insight In Shining Armor (BlackSky Gen-3 6)",
+   "at": "2026-12-14T12:34:00Z",
+   "status": "Success"
   },
   {
    "name": "Kinetica 1 | Unknown Payload",
-   "at": "2026-12-15T03:15:00Z",
+   "at": "2026-12-16T03:15:00Z",
    "status": "Go"
   },
   {
    "name": "HASTE | Blizzard",
-   "at": "2026-12-15T17:30:00Z",
+   "at": "2026-12-16T17:30:00Z",
    "status": "Go"
   },
   {
@@ -37,6 +37,11 @@
    "status": "Go"
   },
   {
+   "name": "Long March 6A | Unknown Payload",
+   "at": "2026-12-18T17:10:00Z",
+   "status": "Go"
+  },
+  {
    "name": "Falcon 9 Block 5 | Amazon Leo (LF-04)",
    "at": "2026-12-19T08:53:00Z",
    "status": "Go"
@@ -45,11 +50,6 @@
    "name": "Falcon 9 Block 5 | Starlink Group 15-21",
    "at": "2026-12-19T16:35:00Z",
    "status": "Go"
-  },
-  {
-   "name": "Long March 8A | SatNet LEO Group TBD?",
-   "at": "2026-12-20T23:00:00Z",
-   "status": "TBC"
   }
  ]
 }
