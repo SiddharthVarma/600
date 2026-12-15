@@ -484,6 +484,16 @@ Headlines come from the Spaceflight News API, which only collects space outlets 
 
 **Takeaway:** for small live data on a static site, "no server" usually means scheduled jobs (GitHub Actions) plus an edge function (Cloudflare) plus caching. Check what each provider allows from *where* the request comes from (shared cloud addresses get rate-limited), cache only successes, and make every source optional so one failure never blanks the feature.
 
+## 26. The game froze on phones as the news ticker switched on
+
+**Symptom:** on a phone, the whole page hung a moment after SUDO handed over, just when the ticker would appear. Desktop was fine.
+
+- **Cause:** the ticker fills itself with a loop: "add another item until the strip is 200 px wider than the screen". Phones have no room for the ticker, so CSS hides it (`display: none`). But the code only checked the element's `hidden` attribute, which CSS doesn't change, so it thought the ticker was showing. A hidden element measures 0 px wide however much you put in it, so the loop never reached its target and kept adding items forever. JavaScript runs on one thread, so nothing else could run: no drawing, no taps.
+- **Fix:** the loop only runs while the strip actually has width on screen (`lane.clientWidth > 0`).
+- **Verified both ways:** in a phone emulator, the code without the fix hung so completely that the test itself stopped answering; with the fix the page keeps responding, and on desktop the ticker still fills. The 6 Dec release hung the same way, so the bug had been there since the ticker shipped. It only showed up once someone played that far on a phone.
+
+**Takeaway:** a loop that waits for a measurement to change needs a way out when it can't change. Elements hidden by CSS measure zero, and "hidden" in the code and "hidden" on screen are not the same thing. Either check the rendered size, or cap the loop.
+
 ---
 
 ## Checked and fine

@@ -287,7 +287,9 @@ setInterval(() => {
 function frame(t) {
   const dt = Math.min(0.1, (t - last) / 1000);
   last = t;
-  if (!wire.hidden && !paused && !wire.classList.contains('folded') && !wire.classList.contains('quiet')) {
+  // the lane must have width on screen: on phones the crawl is hidden by CSS, and a hidden lane measures 0 wide, so
+  // filling it would never end (and froze the page)
+  if (!wire.hidden && lane.clientWidth > 0 && !paused && !wire.classList.contains('folded') && !wire.classList.contains('quiet')) {
     while (x + run.offsetWidth < lane.clientWidth + 200) run.append(nextItem());
     x -= SPEED * dt;
     const first = run.firstElementChild;
