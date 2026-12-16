@@ -1,10 +1,10 @@
 {
- "updated": "2026-12-16T01:43:23+00:00",
+ "updated": "2026-12-16T16:28:29+00:00",
  "launches": [
   {
-   "name": "Kinetica 1 | Unknown Payload",
-   "at": "2026-12-16T03:15:00Z",
-   "status": "Go"
+   "name": "Kinetica 1 | 2 satellites",
+   "at": "2026-12-16T03:21:00Z",
+   "status": "Success"
   },
   {
    "name": "HASTE | Blizzard",
@@ -13,7 +13,7 @@
   },
   {
    "name": "Falcon 9 Block 5 | USSF-491",
-   "at": "2026-12-17T02:21:00Z",
+   "at": "2026-12-17T02:25:37Z",
    "status": "Go"
   },
   {
