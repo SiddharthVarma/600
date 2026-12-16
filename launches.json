@@ -1,21 +1,6 @@
 {
- "updated": "2026-12-14T23:51:07+00:00",
+ "updated": "2026-12-16T01:43:23+00:00",
  "launches": [
-  {
-   "name": "Falcon 9 Block 5 | USSF-321",
-   "at": "2026-12-14T02:10:58Z",
-   "status": "Success"
-  },
-  {
-   "name": "Long March 12 | SatNet LEO Group 31",
-   "at": "2026-12-14T07:25:00Z",
-   "status": "Success"
-  },
-  {
-   "name": "Electron | Insight In Shining Armor (BlackSky Gen-3 6)",
-   "at": "2026-12-14T12:34:00Z",
-   "status": "Success"
-  },
   {
    "name": "Kinetica 1 | Unknown Payload",
    "at": "2026-12-16T03:15:00Z",
@@ -50,6 +35,21 @@
    "name": "Falcon 9 Block 5 | Starlink Group 15-21",
    "at": "2026-12-19T16:35:00Z",
    "status": "Go"
+  },
+  {
+   "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
+   "at": "2026-12-20T21:00:00Z",
+   "status": "Go"
+  },
+  {
+   "name": "Long March 8A | SatNet LEO Group TBD?",
+   "at": "2026-12-20T23:00:00Z",
+   "status": "TBC"
+  },
+  {
+   "name": "Electron | LOXSAT 1",
+   "at": "2026-12-21T01:45:00Z",
+   "status": "TBC"
   }
  ]
 }
