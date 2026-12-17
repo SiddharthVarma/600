@@ -1313,13 +1313,17 @@ body:has(.repair-modal.show) .sudo.on {
   }
 
   .purse {
-    gap: 12px;
+    gap: 10px;
     font-size: 11px;
   }
 
+  /* each button stays one line, so the bar keeps its height and never reaches the fault tickets below it */
   .launch {
-    padding: 4px 10px;
-    font-size: 11px;
+    gap: 5px;
+    padding: 4px 8px;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    white-space: nowrap;
   }
 
   .alerts {

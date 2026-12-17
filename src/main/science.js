@@ -134,8 +134,8 @@ const CALL_AFTER = 20,
       tag: 'ASTRO DEPT',
       cls: 'astro',
       lines: [
-        'PhD students at Surrey humbly ask for help finding their supernova. Their grants depend on it.',
-        'The Surrey PhD students have stopped sleeping. Any news on that supernova?',
+        'PhD students at Surrey are asking for help finding their supernova. Their ESA grants depend on it.',
+        "Spotted the supernova on behalf of Surrey's Astro dept yet? The students are stressing.",
       ],
     },
     exoplanet: {
