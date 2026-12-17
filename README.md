@@ -105,7 +105,7 @@ Everyday repairs (a satellite can spawn any of these):
 | contact | Missed Contact — search an az/el sky plot for the real satellite and lock on |
 | wheel | Reaction Wheel Fault — balance a torque vector across 3 surviving wheels |
 | process | CPU Overload — purge the runaway processes, but not the scheduled ones |
-| orbit | Orbital Burn — drag-plot a transfer burn, then time a circularization burn |
+| orbit | Orbital Burn — drag back to aim a burn and arc up into the satellite's slot in its home orbit |
 | startracker | Star Tracker Lock — rebuild a star pattern from a catalog reference |
 
 Celestial events: Solar Flare (flare), Debris Field (debris), Gamma-Ray Burst (bitflip), and the creature, which is played on the main screen.

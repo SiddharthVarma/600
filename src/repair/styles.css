@@ -745,6 +745,19 @@ input {
     padding: 12px;
   }
 
+  /* the orbit game's scene is wide and shrinks a lot: no padding round it, and its words drawn larger */
+  .lab-stage.boxed:has(> .orbit-view) {
+    padding: 0;
+  }
+
+  .orbit-view text {
+    font-size: 13px;
+  }
+
+  .orbit-view .orbit-caption {
+    font-size: 15px;
+  }
+
   .lab-panel {
     flex: none;
     contain: none;

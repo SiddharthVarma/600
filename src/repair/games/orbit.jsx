@@ -1,364 +1,307 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LabLayout, Status } from '../shared/layout.jsx';
 import { svgPoint } from '../shared/util.js';
 
+// Orbit decay, seen side-on: the Earth's curve along the bottom, the sunk satellite low down, and its home orbit a row
+// of satellites drifting across the top with a gap in it, its slot. Drag back from the satellite to aim the burn (an
+// arrow shows where it will push and how hard) and let go to fire; it arcs up. Into the gap and it's back in its slot;
+// into a neighbour, back down into the atmosphere or off the edge, and the next go starts afresh.
+// Positions are in the view's own units (480 × 300, y down).
+const W = 480,
+  H = 300,
+  REST = { x: 84, y: 196 }, // where the satellite sits
+  BELT = 74, // the home orbit
+  AIR = 238, // the top of the atmosphere, at its highest
+  G = 154, // the Earth's pull, per second²
+  K = 6.2, // pull → speed
+  MAXP = 62, // the longest pull
+  GRAB = 34, // how near the satellite a drag has to start
+  SPACING = 72, // between satellites in the row
+  BELT_V = 32, // the row's drift, per second
+  GAP = 19, // either side of the slot's centre
+  BUMP = 9, // closer than this to a neighbour is a hit
+  STEPS = 4, // flight steps per frame
+  RESET = 1.1, // seconds a miss stays up before the next go
+  SETTLE = 1.4, // seconds riding in the slot before the repair completes
+  FADE = 0.7, // seconds the streak behind it takes to fade
+  BANDS = 7; // the streak is drawn in this many pieces, newest brightest and widest
+const LIME = '#c9ff4d',
+  RED = '#ff5964',
+  ORANGE = '#ffb347',
+  GREY = '#8d9a92';
+const SAY = { bump: 'HIT A NEIGHBOUR', burn: 'TOO LOW · BURNED UP', lost: 'WHOOPS', caught: 'IN THE SLOT' };
+
+// a little satellite: a body and two panels
+function Sat({ x, y, fill, glow, scale = 1 }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`} style={glow ? { filter: `drop-shadow(0 0 5px ${fill})` } : undefined}>
+      <rect x="-3" y="-3" width="6" height="6" fill={fill} />
+      <rect x="-10" y="-1.5" width="6" height="3" fill={fill} opacity=".75" />
+      <rect x="4" y="-1.5" width="6" height="3" fill={fill} opacity=".75" />
+    </g>
+  );
+}
+
 export function Orbit() {
-  const cx = 150,
-    cy = 150;
-  const [cfg] = useState(() => {
-    // the fault is always decay: the satellite has sunk, and the burn raises it back to its home orbit
-    let r2 = 60 + Math.random() * 20,
-      delta = 20 + Math.random() * 12;
-    let r1 = Math.max(26, r2 - delta);
-    // Normalize so the larger orbit always fills the frame consistently -- otherwise a small random
-    // draw renders as a tiny cluster lost in empty space instead of using the available canvas.
-    const scale = 120 / Math.max(r1, r2);
-    r1 *= scale;
-    r2 *= scale;
-    const startAngle = Math.random() * 360,
-      windowCenter = (startAngle + 130 + Math.random() * 100) % 360;
-    return { r1, r2, minSafeR: 40, radiusTol: 9, startAngle, windowCenter, windowWidth: 50 };
-  });
-  const [stage, setStage] = useState('plot'); // plot -> approach -> coast -> success
-  const [drag, setDrag] = useState(null),
-    [locked, setLocked] = useState(null),
-    [error, setError] = useState('');
-  const [t, setT] = useState(0),
-    [sweepT, setSweepT] = useState(0),
-    [sweepDeg, setSweepDeg] = useState(0);
+  // the game runs in a ref, stepped every frame; the frame count only makes React redraw
+  const g = useRef(null);
+  if (!g.current)
+    g.current = {
+      phase: 'aim', // aim → fly → (missed → aim) | caught → done
+      slot: 140 + Math.random() * 220, // the gap's centre
+      sat: { ...REST },
+      v: null,
+      pull: null, // while aiming: from where the drag started to the pointer
+      trail: [], // where it's been lately, for the streak: { x, y, at }
+      clock: 0, // seconds since the game opened
+      out: null, // how the go ended
+      hit: null, // the neighbour hit, as its distance from the slot (the row moves)
+      t: 0, // seconds in this phase
+      fired: 0, // seconds left of the engine's flame
+    };
+  const s = g.current;
+  const [, setFrame] = useState(0);
+  const [stars] = useState(() =>
+    Array.from({ length: 40 }, () => [Math.random() * W, Math.random() * 220, Math.random() < 0.2 ? 1.2 : 0.7]),
+  );
 
-  const polar = (deg, r) => {
-    const a = (deg * Math.PI) / 180;
-    return [cx + Math.cos(a) * r, cy - Math.sin(a) * r];
+  // the row, either side of the gap, as far as the view goes
+  const neighbours = () => {
+    const out = [];
+    for (let k = -9; k <= 9; k++) if (k) out.push(s.slot + k * SPACING);
+    return out.filter(x => x > -20 && x < W + 20);
   };
-  const angDelta = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
-  const satStart = polar(cfg.startAngle, cfg.r1);
-  const points = end => {
-    const [ex, ey] = polar(end.angle, end.dist);
-    const da = (end.angle - cfg.startAngle + 360) % 360,
-      midAngle = cfg.startAngle + da / 2;
-    const midR = Math.max(20, Math.max(cfg.r1, end.dist) + 26);
-    const [mx, my] = polar(midAngle, midR);
-    return [satStart, [mx, my], [ex, ey]];
-  };
-  const pathD = pts => `M ${pts[0][0]} ${pts[0][1]} Q ${pts[1][0]} ${pts[1][1]} ${pts[2][0]} ${pts[2][1]}`;
-  const bezierAt = (pts, p) => {
-    const x = (1 - p) * (1 - p) * pts[0][0] + 2 * (1 - p) * p * pts[1][0] + p * p * pts[2][0],
-      y = (1 - p) * (1 - p) * pts[0][1] + 2 * (1 - p) * p * pts[1][1] + p * p * pts[2][1];
-    return [x, y];
-  };
-  const toSvg = e => {
-    const [x, y] = svgPoint(e),
-      dx = x - cx,
-      dy = y - cy;
-    return { x, y, dist: Math.hypot(dx, dy), angle: ((Math.atan2(-dy, dx) * 180) / Math.PI + 360) % 360 };
-  };
-  const evaluateMag = d => {
-    if (!d) return { valid: false, msg: '' };
-    if (d.dist < cfg.minSafeR) return { valid: false, msg: 'DANGER · ATMOSPHERIC INTERFACE' };
-    if (Math.abs(d.dist - cfg.r2) > cfg.radiusTol)
-      return { valid: false, msg: d.dist > cfg.r2 + cfg.radiusTol ? 'OVERSHOOT · BURN TOO HOT' : 'UNDERSHOOT · BURN TOO WEAK' };
-    return { valid: true, msg: 'BURN PLOTTED' };
-  };
-
-  const start = e => {
-    if (stage !== 'plot' || locked) return;
-    const p = toSvg(e);
-    if (Math.hypot(satStart[0] - p.x, satStart[1] - p.y) > 26) {
-      setError('GRAB THE SATELLITE TO BEGIN');
-      return;
+  function step(dt) {
+    s.slot += BELT_V * dt;
+    if (s.slot > W + 60) s.slot -= SPACING * 8;
+    s.t += dt;
+    s.clock += dt;
+    s.fired = Math.max(0, s.fired - dt);
+    s.trail = s.trail.filter(p => s.clock - p.at < FADE);
+    if (s.phase === 'fly') {
+      for (let i = 0; i < STEPS; i++) {
+        const d = dt / STEPS;
+        s.v.y += G * d;
+        s.sat.x += s.v.x * d;
+        s.sat.y += s.v.y * d;
+        const hit = neighbours().find(x => Math.hypot(s.sat.x - x, s.sat.y - BELT) < BUMP);
+        let out = null;
+        if (Math.abs(s.sat.y - BELT) < 7 && Math.abs(s.sat.x - s.slot) < GAP) out = 'caught';
+        else if (hit != null) {
+          out = 'bump';
+          s.hit = hit - s.slot;
+        } else if (s.sat.y > AIR && s.v.y > 0) out = 'burn';
+        else if (s.sat.x > W + 10 || s.sat.x < -10) out = 'lost';
+        if (out) {
+          s.out = out;
+          s.phase = out === 'caught' ? 'caught' : 'missed';
+          s.t = 0;
+          break;
+        }
+      }
+      s.trail.push({ ...s.sat, at: s.clock });
+    } else if (s.phase === 'missed' && s.t > RESET) {
+      s.trail = [];
+      s.sat = { ...REST };
+      s.out = s.hit = null;
+      s.phase = 'aim';
+    } else if (s.phase === 'caught' || s.phase === 'done') {
+      s.sat = { x: s.slot, y: BELT };
+      if (s.phase === 'caught' && s.t > SETTLE) {
+        s.phase = 'done';
+        if (window.parent !== window) window.parent.postMessage({ type: 'repair-complete' }, '*');
+      }
     }
+  }
+  useEffect(() => {
+    // timed from the first frame's own timestamp: a frame's timestamp is when the frame began, which can be just before
+    // performance.now() was read here, and a step backwards lit the engine's flame before any burn
+    let raf, last;
+    const loop = now => {
+      if (last == null) last = now;
+      step(Math.min(0.05, (now - last) / 1000));
+      last = now;
+      setFrame(n => (n + 1) % 1e6);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const down = e => {
+    if (s.phase !== 'aim') return;
+    const [x, y] = svgPoint(e);
+    if (Math.hypot(x - REST.x, y - REST.y) > GRAB) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    setError('');
-    setDrag(p);
+    s.grab = { x, y };
+    s.pull = { x: 0, y: 0 };
   };
   const move = e => {
-    if (!drag || stage !== 'plot' || locked) return;
-    setDrag(toSvg(e));
+    if (!s.pull) return;
+    const [x, y] = svgPoint(e);
+    let px = x - s.grab.x,
+      py = y - s.grab.y;
+    const d = Math.hypot(px, py);
+    if (d > MAXP) {
+      px *= MAXP / d;
+      py *= MAXP / d;
+    }
+    s.pull = { x: px, y: py };
   };
   const release = () => {
-    if (!drag || stage !== 'plot' || locked) return;
-    const res = evaluateMag(drag);
-    if (res.valid) {
-      setLocked(drag);
-      setError('');
-    } else setError(res.msg);
-    setDrag(null);
+    if (!s.pull) return;
+    const p = s.pull;
+    s.pull = null;
+    if (Math.hypot(p.x, p.y) < 6) return;
+    s.v = { x: -p.x * K, y: -p.y * K };
+    s.sat = { ...REST };
+    s.trail = [{ ...REST, at: s.clock }];
+    s.t = 0;
+    s.fired = 0.35;
+    s.phase = 'fly';
   };
 
-  useEffect(() => {
-    if (stage !== 'approach') return;
-    let raf, startTs;
-    const step = ts => {
-      if (!startTs) startTs = ts;
-      const p = Math.min(1, (ts - startTs) / 1300);
-      setT(p);
-      if (p < 1) raf = requestAnimationFrame(step);
-      else {
-        const raw = (cfg.windowCenter + cfg.windowWidth / 2 - locked.angle + 720) % 360;
-        setSweepDeg(raw < 10 ? raw + 360 : raw);
-        setSweepT(0);
-        setStage('coast');
-      }
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [stage]);
-
-  useEffect(() => {
-    if (stage !== 'coast') return;
-    const duration = Math.max(1800, (sweepDeg / 18) * 1000);
-    let raf, startTs;
-    const step = ts => {
-      if (!startTs) startTs = ts;
-      const p = Math.min(1, (ts - startTs) / duration);
-      setSweepT(p);
-      if (p < 1) raf = requestAnimationFrame(step);
-      else {
-        setStage('plot');
-        setLocked(null);
-        setDrag(null);
-        setT(0);
-        setSweepT(0);
-        setError('BURN WINDOW EXPIRED · REPLOT TRAJECTORY');
-      }
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [stage, sweepDeg]);
-
-  useEffect(() => {
-    if (stage !== 'success') return;
-    if (window.parent !== window) {
-      const id = setTimeout(() => window.parent.postMessage({ type: 'repair-complete' }, '*'), 1200);
-      return () => clearTimeout(id);
-    }
-  }, [stage]);
-
-  const fireCircularization = () => {
-    if (!inWindow) {
-      setStage('plot');
-      setLocked(null);
-      setDrag(null);
-      setT(0);
-      setSweepT(0);
-      setError('CIRCULARIZATION MISSED · TRAJECTORY DECAYED · REPLOT BURN');
-      return;
-    }
-    setStage('success');
-  };
-
-  const active = locked || drag;
-  const evalNow = evaluateMag(drag);
-  const pts = stage === 'plot' && active ? points(active) : null;
-  // The plotted burn only has to land within radiusTol of r2, not exactly on it -- so the transfer
-  // animation targets the true circular radius (same angle) rather than the player's imprecise value,
-  // otherwise the handoff into the coast phase (which assumes you're exactly on r2) visibly snaps.
-  const approachPts = locked ? points({ angle: locked.angle, dist: cfg.r2 }) : null;
-  // after the circularization burn everything stays where it was when you fired (sweepT stops there): the satellite,
-  // its trail, and the window at the width it had narrowed to
-  const flown = (stage === 'coast' || stage === 'success') && locked;
-  const currentAngle = flown ? (locked.angle + sweepDeg * sweepT) % 360 : null;
-  const inWindow = currentAngle != null && angDelta(currentAngle, cfg.windowCenter) <= cfg.windowWidth / 2;
-  const nearWindow = !inWindow && currentAngle != null && angDelta(currentAngle, cfg.windowCenter) <= cfg.windowWidth / 2 + 18;
-  const trail =
-    flown ? Array.from({ length: 25 }, (_, i) => polar(locked.angle + (sweepDeg * sweepT * i) / 24, cfg.r2)) : [];
-  const satNow =
-    stage === 'approach' && approachPts
-      ? bezierAt(approachPts, t)
-      : currentAngle != null
-        ? polar(currentAngle, cfg.r2)
-        : satStart;
-  // The insertion window shows only a broad, vague sector at first and narrows to its true size as the
-  // coast phase progresses -- you don't get precise timing info until you're actually getting close.
-  const revealT = flown ? Math.min(1, sweepT / 0.65) : 0;
-  const displayWidth = cfg.windowWidth * 3 - (cfg.windowWidth * 3 - cfg.windowWidth) * revealT;
-  const arcPts = Array.from({ length: 9 }, (_, i) => polar(cfg.windowCenter - displayWidth / 2 + (displayWidth * i) / 8, cfg.r2));
-  const sectorPath = `M ${cx} ${cy} L ${arcPts.map(p => p.join(',')).join(' L ')} Z`;
-  const [wlx, wly] = polar(cfg.windowCenter, cfg.r2 + 16);
-
-  const captionText =
-    stage === 'plot'
-      ? locked
-        ? 'BURN PLOTTED · IGNITE WHEN READY'
-        : drag
-          ? evalNow.valid
-            ? 'HOLD STEADY · RELEASE TO LOCK'
-            : 'OUT OF TOLERANCE'
-          : 'HOLD THE SATELLITE · DRAG TO PLOT BURN'
-      : stage === 'approach'
-        ? 'TRANSFER BURN UNDERWAY'
-        : stage === 'coast'
-          ? inWindow
-            ? 'INSERTION WINDOW OPEN · FIRE NOW'
-            : nearWindow
-              ? 'WINDOW APPROACHING · STAND BY'
-              : 'COASTING · AWAIT INSERTION WINDOW'
-          : 'CIRCULARIZATION COMPLETE';
-  const captionColor =
-    stage === 'coast'
-      ? inWindow
-        ? '#c9ff4d'
-        : nearWindow
-          ? '#ffd166'
-          : '#89948d'
-      : stage === 'plot' && drag && !evalNow.valid
-        ? '#ff5964'
-        : locked || stage !== 'plot'
-          ? '#c9ff4d'
-          : '#89948d';
-  const readoutText =
-    stage === 'plot'
-      ? locked
-        ? 'BURN PLOTTED · READY TO IGNITE'
-        : drag
-          ? `BURN RADIUS ${Math.round(drag.dist)} · TARGET ${Math.round(cfg.r2)}±${cfg.radiusTol}`
-          : 'AWAITING BURN PLOT'
-      : stage === 'approach'
-        ? 'IGNITING TRANSFER BURN'
-        : stage === 'coast'
-          ? inWindow
-            ? 'FIRE CIRCULARIZATION NOW'
-            : nearWindow
-              ? 'STAND BY · WINDOW APPROACHING'
-              : 'COASTING TO INSERTION WINDOW'
-          : 'ORBIT STABLE';
-  const readoutColor =
-    stage === 'coast'
-      ? inWindow
-        ? 'var(--green)'
-        : nearWindow
-          ? 'var(--yellow)'
-          : '#89948d'
-      : stage === 'plot'
-        ? locked
-          ? 'var(--green)'
-          : drag
-            ? evalNow.valid
-              ? 'var(--green)'
-              : 'var(--red)'
-            : 'var(--yellow)'
-        : 'var(--yellow)';
+  const caught = s.phase === 'caught' || s.phase === 'done';
+  const pullLen = s.pull ? Math.hypot(s.pull.x, s.pull.y) : 0;
+  // aiming: the drag (dotted), the burn's direction and size (the arrow), and the engine glowing at the back
+  let aim = null;
+  if (pullLen >= 6) {
+    const ux = -s.pull.x / pullLen,
+      uy = -s.pull.y / pullLen,
+      L = 10 + pullLen * 1.1,
+      tip = { x: REST.x + ux * L, y: REST.y + uy * L };
+    aim = (
+      <>
+        <line
+          x1={REST.x}
+          y1={REST.y}
+          x2={REST.x + s.pull.x}
+          y2={REST.y + s.pull.y}
+          stroke="#5c6b64"
+          strokeWidth="1"
+          strokeDasharray="2 3"
+        />
+        <line x1={REST.x + ux * 8} y1={REST.y + uy * 8} x2={tip.x} y2={tip.y} stroke={LIME} strokeWidth="2" />
+        <polygon
+          points={`${tip.x + ux * 6},${tip.y + uy * 6} ${tip.x - uy * 4},${tip.y + ux * 4} ${tip.x + uy * 4},${tip.y - ux * 4}`}
+          fill={LIME}
+        />
+        <circle cx={REST.x - ux * 7} cy={REST.y - uy * 7} r={2 + L / 18} fill={ORANGE} opacity={0.35 + L / 200} />
+      </>
+    );
+  }
+  // the streak: the recent path cut into pieces by age, each overlapping the next by a point so the line is unbroken,
+  // older pieces fainter and thinner
+  const streak = [];
+  for (let b = 0; b < BANDS; b++) {
+    const age = p => s.clock - p.at,
+      from = s.trail.findIndex(p => age(p) < FADE * (1 - b / BANDS)),
+      to = s.trail.findIndex(p => age(p) < FADE * (1 - (b + 1) / BANDS)),
+      piece = s.trail.slice(from, to < 0 ? s.trail.length : to + 1),
+      a = (b + 1) / BANDS;
+    if (from >= 0 && piece.length > 1) streak.push({ points: piece.map(p => `${p.x},${p.y}`).join(' '), a });
+  }
+  const caption = s.out
+    ? SAY[s.out]
+    : s.phase === 'aim'
+      ? s.pull
+        ? 'LET GO TO FIRE'
+        : 'DRAG BACK FROM THE SATELLITE TO AIM THE BURN'
+      : '';
 
   const view = (
-        <svg
-          viewBox="0 0 300 300"
-          width="100%"
-          height="100%"
-          style={{ display: 'block', cursor: stage === 'plot' && !locked ? 'crosshair' : 'default', touchAction: 'none' }}
-          onPointerDown={start}
-          onPointerMove={move}
-          onPointerUp={release}
-          onPointerCancel={release}
-        >
-          <circle cx={cx} cy={cy} r={cfg.minSafeR} fill="rgba(255,89,100,.12)" stroke="#ff5964" strokeWidth="1" strokeDasharray="2 4" />
-          <circle cx={cx} cy={cy} r={cfg.r1} fill="none" stroke="#ff5964" strokeWidth="1.5" strokeDasharray="3 5" opacity=".75" />
-          <circle cx={cx} cy={cy} r={cfg.r2} fill="none" stroke="#3b4540" strokeWidth="2" />
-          <path
-            d={sectorPath}
-            fill={inWindow ? 'rgba(201,255,77,.38)' : 'rgba(201,255,77,.14)'}
-            stroke={inWindow ? '#c9ff4d' : '#5c6b60'}
-            strokeWidth={inWindow ? 2.5 : 1.5}
-          />
-          <circle cx={cx} cy={cy} r="13" fill="#eef4eb" />
-          {pts && (
-            <path
-              d={pathD(pts)}
-              fill="none"
-              stroke={locked ? '#c9ff4d' : evalNow.valid ? '#c9ff4d' : '#ff5964'}
-              strokeWidth={locked ? 3 : 2}
-              strokeDasharray={locked ? undefined : '5 4'}
-              style={locked ? { filter: 'drop-shadow(0 0 6px #c9ff4d)' } : {}}
-            />
-          )}
-          {/* the transfer arc draws itself during the burn, then stays: the path flown so far doesn't vanish */}
-          {stage !== 'plot' && approachPts && (
-            <path
-              d={pathD(approachPts)}
-              fill="none"
-              stroke="#c9ff4d"
-              strokeWidth="3"
-              pathLength="1"
-              strokeDasharray="1"
-              strokeDashoffset={stage === 'approach' ? 1 - t : 0}
-              style={{ filter: 'drop-shadow(0 0 8px #c9ff4d)' }}
-            />
-          )}
-          {flown && (
-            <polyline
-              points={trail.map(p => p.join(',')).join(' ')}
-              fill="none"
-              stroke="#c9ff4d"
-              strokeWidth="3"
-              style={{ filter: 'drop-shadow(0 0 8px #c9ff4d)' }}
-            />
-          )}
-          <circle
-            cx={satNow[0]}
-            cy={satNow[1]}
-            r="6"
-            fill={locked || stage !== 'plot' ? '#c9ff4d' : '#eef4eb'}
-            style={locked || stage !== 'plot' ? { filter: 'drop-shadow(0 0 8px #c9ff4d)' } : {}}
-          />
-          <text x={wlx} y={wly} textAnchor="middle" fill={inWindow ? '#c9ff4d' : '#7f8c84'} fontSize="8">
-            INSERTION WINDOW
+    <svg
+      className="orbit-view"
+      viewBox={`0 0 ${W} ${H}`}
+      width="100%"
+      height="100%"
+      style={{ display: 'block', touchAction: 'none', cursor: s.phase === 'aim' ? (s.pull ? 'grabbing' : 'grab') : 'default' }}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={release}
+      onPointerCancel={release}
+    >
+      {stars.map(([x, y, r], i) => (
+        <circle key={i} cx={x} cy={y} r={r} fill="#3d4743" />
+      ))}
+      {/* the Earth's curve, and the top of its atmosphere */}
+      <circle cx={W / 2} cy="1060" r="800" fill="#14264d" stroke="#3f6fd1" strokeWidth="2" />
+      <circle cx={W / 2} cy="1060" r="822" fill="rgba(255,89,100,.06)" stroke={RED} strokeWidth="1" strokeDasharray="2 5" />
+      <text x={W - 12} y="250" textAnchor="end" fontSize="8" fill={RED} opacity=".8">
+        ATMOSPHERE
+      </text>
+      {/* the home orbit: the row, the one hit in red, and the gap */}
+      <line x1="0" y1={BELT} x2={W} y2={BELT} stroke="#3b4540" strokeWidth="1.5" strokeDasharray="1 5" />
+      <text x="10" y={BELT - 10} fontSize="8" fill="#7f8c84">
+        HOME ORBIT
+      </text>
+      {neighbours().map(x => (
+        <Sat key={Math.round(x - s.slot)} x={x} y={BELT} fill={s.out === 'bump' && Math.abs(x - s.slot - s.hit) < 1 ? RED : GREY} />
+      ))}
+      {!caught && (
+        <>
+          <line x1={s.slot - GAP} y1={BELT - 9} x2={s.slot - GAP} y2={BELT + 9} stroke={LIME} strokeWidth="2" />
+          <line x1={s.slot + GAP} y1={BELT - 9} x2={s.slot + GAP} y2={BELT + 9} stroke={LIME} strokeWidth="2" />
+          <text x={s.slot} y={BELT - 14} textAnchor="middle" fontSize="8" fill={LIME}>
+            SLOT
           </text>
-          <text x="150" y="292" textAnchor="middle" fontSize="9" fill={captionColor}>
-            {captionText}
-          </text>
-        </svg>
+        </>
+      )}
+      {/* the streak behind it */}
+      {streak.map(({ points, a }, i) => (
+        <polyline
+          key={i}
+          points={points}
+          fill="none"
+          stroke={s.phase === 'missed' ? RED : LIME}
+          strokeWidth={0.6 + 2.4 * a}
+          strokeLinejoin="round"
+          opacity={0.85 * a}
+        />
+      ))}
+      {aim}
+      {/* the burn as it's let go: a short flame behind it */}
+      {s.fired > 0 && (
+        <line
+          x1={s.sat.x}
+          y1={s.sat.y}
+          x2={s.sat.x - s.v.x * 0.03}
+          y2={s.sat.y - s.v.y * 0.03}
+          stroke={ORANGE}
+          strokeWidth={3 * (s.fired / 0.35) + 1}
+          strokeLinecap="round"
+          opacity=".9"
+        />
+      )}
+      <Sat
+        x={s.sat.x}
+        y={s.sat.y}
+        fill={s.phase === 'missed' ? RED : s.phase === 'aim' ? '#eef4eb' : LIME}
+        glow={s.phase !== 'aim'}
+        scale={1.15}
+      />
+      <text
+        className="orbit-caption"
+        x={W / 2}
+        y="26"
+        textAnchor="middle"
+        fontSize="10"
+        fill={s.phase === 'missed' ? RED : caught ? LIME : '#89948d'}
+      >
+        {caption}
+      </text>
+    </svg>
   );
   return (
     <LabLayout
       title="ORBITAL BURN"
-      signal="ORBIT DECAYING · RAISE IT BACK UP"
+      signal="ORBIT DECAYING · GET IT BACK IN ITS SLOT"
       view={view}
       boxed
-      brief="Drag to plot the transfer burn and execute it. Then fire the circularization burn inside the insertion window."
-      live={[
-        ['Status', readoutText.toLowerCase(), readoutColor],
-        ['Burns', `${stage === 'plot' ? 0 : stage === 'success' ? 2 : 1} / 2`],
-      ]}
-      about="A Hohmann transfer raises an orbit with two burns: one stretches it into an ellipse, the second, at the top, makes it round again."
+      brief="Drag back from the satellite to aim, and let go to fire. Climb into the gap in the row above."
+      about="A satellite that has sunk needs a burn to climb back up to its place among its neighbours."
       aboutLabel="About this fault"
-      left={
-        stage === 'plot' && locked ? (
-          <button
-            className="action"
-            onClick={() => {
-              setLocked(null);
-              setError('');
-            }}
-          >
-            REPLOT
-          </button>
-        ) : error && stage === 'plot' ? (
-          <Status tone="bad">{error}</Status>
-        ) : (
-          stage === 'plot' && <Status>DRAG TO PLOT</Status>
-        )
-      }
-      right={
-        stage === 'plot' && locked ? (
-          <button className="action" onClick={() => setStage('approach')}>
-            EXECUTE BURN
-          </button>
-        ) : (
-          stage === 'coast' && (
-            <button
-              className="action"
-              style={{
-                borderColor: inWindow ? 'var(--green)' : nearWindow ? 'var(--yellow)' : '#39453f',
-                color: inWindow ? 'var(--green)' : nearWindow ? 'var(--yellow)' : '#85908a',
-              }}
-              onClick={fireCircularization}
-            >
-              FIRE CIRCULARIZATION BURN
-            </button>
-          )
-        )
-      }
-      result={stage === 'success' && <Status tone="ok">CIRCULARIZATION ACCURATE · ORBIT RAISED INTO HOME PLANE</Status>}
+      result={caught && <Status tone="ok">BACK IN ITS SLOT · ORBIT RAISED</Status>}
     />
   );
 }

@@ -20,7 +20,11 @@ export function Flare() {
   const params = new URLSearchParams(location.search);
   const [sats] = useState(() => {
     const ids = (params.get('sats') || '').split(',').filter(Boolean);
-    return ids.length ? ids : Array.from({ length: 7 }, () => String(100 + Math.floor(Math.random() * 900)));
+    if (ids.length) return ids;
+    // opened on its own: seven made-up satellites, all different (each one's number is its key)
+    const made = new Set();
+    while (made.size < 7) made.add(String(100 + Math.floor(Math.random() * 900)));
+    return [...made];
   });
   const [world] = useState(() => {
     const flashes = [];
