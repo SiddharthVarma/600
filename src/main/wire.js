@@ -203,7 +203,8 @@ function nextItem() {
     return item('LATEST', 'latest', span(due.title), span('just now', 'wire-muted'));
   }
   calls = calls.filter(c => c.still());
-  if (calls.length) {
+  // never two requesters' lines in a row
+  if (calls.length && lastKind !== 'call') {
     const c = calls.shift();
     lastKind = 'call';
     return item(c.tag, c.cls, span(c.text));
