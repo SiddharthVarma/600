@@ -211,6 +211,7 @@ export function Orbit() {
 
   const view = (
     <svg
+      className="orbit-view"
       viewBox={`0 0 ${W} ${H}`}
       width="100%"
       height="100%"
@@ -279,7 +280,14 @@ export function Orbit() {
         glow={s.phase !== 'aim'}
         scale={1.15}
       />
-      <text x={W / 2} y="26" textAnchor="middle" fontSize="10" fill={s.phase === 'missed' ? RED : caught ? LIME : '#89948d'}>
+      <text
+        className="orbit-caption"
+        x={W / 2}
+        y="26"
+        textAnchor="middle"
+        fontSize="10"
+        fill={s.phase === 'missed' ? RED : caught ? LIME : '#89948d'}
+      >
         {caption}
       </text>
     </svg>
