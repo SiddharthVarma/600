@@ -124,10 +124,17 @@ export function Survey({ kind }) {
           ctx.fillText('TARGET', x0 + 90, y0 + 6);
           ctx.fillText(ref.name, x0 + 90, y0 + 114);
         }
-        // while something passes below, the readouts glitch
+        // while something passes below, the readouts glitch; while the ghost ship is out, they flicker to its name
         const below = scene.beast && scene.beast(t),
-          glitch = below && Math.floor(t * 6) % 5 !== 0;
-        hudText(ctx, glitch ? 'DEPTH ???' : '0.5 m/px', 'left', 'bottom', glitch ? 'rgba(176,108,224,.85)' : 'rgba(201,255,77,.6)');
+          glitch = below && Math.floor(t * 6) % 5 !== 0,
+          haunt = scene.ghost && scene.ghost(t) && Math.floor(t * 6) % 5 !== 0;
+        hudText(
+          ctx,
+          haunt ? 'AIS · FLYING DUTCHMAN · LAST REPORT 1641' : glitch ? 'DEPTH ???' : '0.5 m/px',
+          'left',
+          'bottom',
+          haunt ? 'rgba(120,255,170,.9)' : glitch ? 'rgba(176,108,224,.85)' : 'rgba(201,255,77,.6)',
+        );
         if (below && Math.floor(t * 9) % 7 !== 0) {
           const W = ctx.canvas.width,
             msg = 'UNKNOWN CONTACT BELOW THE SURFACE';

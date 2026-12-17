@@ -419,46 +419,126 @@ function whales(B, r) {
     if (free(x, y, 12)) kelp.push({ x, y, a: r() * Math.PI, len: 10 + r() * 16, ph: r() * 9 });
   }
   // In about one pass in four, something huge passes under the water, soon after the survey starts (scene time ~5–8 s,
-  // so 2–5 s after the zoom lands), crossing in about 16 s. It's never a target and never a decoy: it's just there.
-  const beast =
-    r() < 0.25
-      ? { dir: r() < 0.5 ? 1 : -1, y0: 35 + r() * (BH - 70), tilt: (r() - 0.5) * 0.4, start: 4.8 + r() * 3, dur: 16, L: 80 + r() * 30 }
-      : null;
+  // so 2–5 s after the zoom lands): a megalodon, crossing in about 17 s, or a sea serpent far longer than the view, in
+  // about 24 s. It's never a target and never a decoy: it's just there.
+  let beast = null;
+  if (r() < 0.25) {
+    const serpent = r() < 0.5;
+    beast = {
+      serpent,
+      dir: r() < 0.5 ? 1 : -1,
+      y0: 55 + r() * (BH - 110),
+      tilt: (r() - 0.5) * 0.3,
+      start: 4.8 + r() * 3,
+      dur: serpent ? 24 : 16.7,
+      L: serpent ? 340 : 150,
+    };
+  }
+  // where it is: the megalodon's middle, or the serpent's head, which runs along a straight line while the body follows
+  // it, so the serpent's curves stay put in the water
   const beastAt = t => {
     if (!beast) return null;
     const k = (t - beast.start) / beast.dur;
     if (k < 0 || k > 1) return null;
-    const span = BW + beast.L * 2.6,
-      x = beast.dir > 0 ? -beast.L * 1.3 + k * span : BW + beast.L * 1.3 - k * span;
-    return { x, y: beast.y0 + Math.sin(k * 3) * 6, a: (beast.dir > 0 ? 0 : Math.PI) + beast.tilt };
+    const a = (beast.dir > 0 ? 0 : Math.PI) + beast.tilt;
+    if (beast.serpent) {
+      const along = -30 + k * (BW + beast.L + 60),
+        ox = beast.dir > 0 ? 0 : BW;
+      return { x: ox + Math.cos(a) * along, y: beast.y0 + Math.sin(a) * along, a, along, ox };
+    }
+    const span = BW + beast.L * 2.6;
+    return { x: beast.dir > 0 ? -beast.L * 1.3 + k * span : BW + beast.L * 1.3 - k * span, y: beast.y0 + Math.sin(k * 3) * 6, a };
   };
-  // the shape below: a long body tapering back into six trailing tentacles, seen only as the sea darkening above it,
-  // with soft edges that ripple with the waves
-  function drawBeast(t, at) {
+  // a point s along the serpent back from its head, swung out to the side by its curves (plus out)
+  const SWING = 13,
+    WAVE = 96;
+  const serpentPoint = (at, s, out = 0) => {
+    const along = at.along - s,
+      side = SWING * Math.sin((2 * Math.PI * along) / WAVE) + out;
+    return [at.ox + Math.cos(at.a) * along - Math.sin(at.a) * side, beast.y0 + Math.sin(at.a) * along + Math.cos(at.a) * side];
+  };
+  // whales near it go quiet
+  const nearBeast = (x, y, at) => {
+    if (!at) return false;
+    if (!beast.serpent) return Math.hypot(x - at.x, y - at.y) < beast.L * 0.9;
+    for (let s = 0; s < beast.L; s += 6) {
+      const [px, py] = serpentPoint(at, s);
+      if (Math.hypot(x - px, y - py) < 30) return true;
+    }
+    return false;
+  };
+  // the shape below, seen only as the sea darkening above it, dithered, with soft edges that ripple with the waves
+  const shadow = new Float32Array(BW * BH);
+  const blot = (px, py, rad) => {
+    for (let y = Math.max(0, Math.floor(py - rad)); y <= Math.min(BH - 1, py + rad); y++)
+      for (let x = Math.max(0, Math.floor(px - rad)); x <= Math.min(BW - 1, px + rad); x++)
+        shadow[y * BW + x] = Math.max(shadow[y * BW + x], 1 - Math.hypot(x - px, y - py) / rad);
+  };
+  // the megalodon from above, longer than half the view: a torpedo body with a pointed snout, two long pectoral fins
+  // swept back, a small pair further back, and the tail fin edge-on (it stands upright), the back half sweeping side to
+  // side as it swims
+  function drawMegalodon(t, at) {
     const L = beast.L,
       ca = Math.cos(at.a),
       sa = Math.sin(at.a),
-      reach = L * 1.4;
+      reach = L * 0.85;
+    // a fin: an ellipse centred at (cs, cq), its long axis along ang
+    const fin = (s, q, cs, cq, ang, long, wide) => {
+      const ds = s - cs,
+        dq = q - cq;
+      return 1 - Math.hypot((ds * Math.cos(ang) + dq * Math.sin(ang)) / long, (-ds * Math.sin(ang) + dq * Math.cos(ang)) / wide);
+    };
     for (let y = Math.max(0, Math.floor(at.y - reach)); y < Math.min(BH, at.y + reach); y++)
       for (let x = Math.max(0, Math.floor(at.x - reach)); x < Math.min(BW, at.x + reach); x++) {
         const s = (x - at.x) * ca + (y - at.y) * sa,
-          q = -(x - at.x) * sa + (y - at.y) * ca,
-          wobble = Math.sin(t * 2 + x * 0.3 + y * 0.2) * 0.08;
-        let shape = 0;
-        if (Math.abs(s) < L / 2) {
-          const half = L * 0.13 * Math.sqrt(1 - (s / (L / 2)) ** 2);
-          shape = Math.max(shape, 1 - Math.abs(q) / (half + 0.01));
+          u = (s + L / 2) / L, // 0 at the tail, 1 at the snout
+          tail = Math.max(0, 1 - Math.max(0, u) / 0.7),
+          q = -(x - at.x) * sa + (y - at.y) * ca - Math.sin(t * 3.2 - s * 0.045) * L * 0.06 * tail ** 1.5;
+        if (u < -0.2 || u > 1 || Math.abs(q) > L * 0.42) continue; // nowhere near it
+        let v = -1;
+        if (u > 0 && u < 1) {
+          const p = u < 0.6 ? 0.14 + 0.86 * Math.sin(((u / 0.6) * Math.PI) / 2) : Math.sqrt(Math.max(0, 1 - ((u - 0.6) / 0.4) ** 2.6));
+          v = 1 - Math.abs(q) / (L * 0.13 * p + 0.01);
+        } else if (u <= 0 && u > -0.17) v = 1 - Math.abs(q) / (L * 0.03);
+        for (const side of [-1, 1]) {
+          v = Math.max(v, fin(s, q, L * 0.04, side * L * 0.21, Math.atan2(side * 0.08, -0.06), L * 0.16, L * 0.05));
+          v = Math.max(v, fin(s, q, -L * 0.22, side * L * 0.085, Math.atan2(side * 0.05, -0.05), L * 0.06, L * 0.024));
         }
-        if (s < -L * 0.35 && s > -L * 1.25)
-          for (let k = 0; k < 6; k++) {
-            const f = (-L * 0.35 - s) / (L * 0.9), // 0 at the root, 1 at the tip
-              mid = (k - 2.5) * 3.2 * (1 + f) + Math.sin(t * 1.6 + s * 0.12 + k * 1.7) * 4 * f,
-              half = 2.6 * (1 - f) + 0.5;
-            shape = Math.max(shape, 1 - Math.abs(q - mid) / half);
-          }
-        shape += wobble;
-        if (shape > 0 && bay(x, y) < shape * 1.4) put(x, y, [3, 14, 28], 0.62 * Math.min(1, shape * 1.6));
+        if (v > 0) shadow[y * BW + x] = v;
       }
+  }
+  // the sea serpent: far longer than the view, winding in long curves, with a broad head, a pair of fins swept back
+  // behind it, and a body thick through the middle tapering to a thin tail
+  function drawSerpent(at) {
+    const L = beast.L,
+      rad = s =>
+        s < 4
+          ? 5.4 + s * 0.8
+          : s < 16
+            ? 8.5
+            : s < 26
+              ? 6.5
+              : s < L * 0.45
+                ? 6.5 + 3.5 * Math.sin((Math.min(1, (s - 26) / 80) * Math.PI) / 2)
+                : 1.2 + 8.8 * (1 - (s - L * 0.45) / (L * 0.55)) ** 0.9;
+    for (let s = 0; s < L; s += 0.6) {
+      const [px, py] = serpentPoint(at, s);
+      if (px > -14 && px < BW + 14 && py > -14 && py < BH + 14) blot(px, py, rad(s));
+    }
+    for (const side of [-1, 1]) for (let f = 0; f < 1; f += 0.06) blot(...serpentPoint(at, 34 + f * 14, side * (8 + f * 13)), 5 - f * 3);
+  }
+  function drawBeast(t, at) {
+    shadow.fill(0);
+    if (beast.serpent) drawSerpent(at);
+    else drawMegalodon(t, at);
+    const strength = beast.serpent ? 0.66 : 0.74;
+    for (let i = 0; i < shadow.length; i++) {
+      if (shadow[i] <= 0) continue;
+      const x = i % BW,
+        y = (i / BW) | 0,
+        v = shadow[i] + Math.sin(t * 2 + x * 0.3 + y * 0.2) * 0.08;
+      if (v > 0 && bay(x, y) < v * 1.4) put(x, y, [2, 10, 22], strength * Math.min(1, v * 1.6));
+    }
   }
   return {
     targets,
@@ -520,7 +600,7 @@ function whales(B, r) {
           sa = Math.sin(a),
           x = w.x,
           y = w.y,
-          quiet = w.deep || (at && Math.hypot(x - at.x, y - at.y) < beast.L * 0.9);
+          quiet = w.deep || nearBeast(x, y, at);
         // the flat, glassy patch a whale leaves on the surface
         for (let s = -w.len / 2 - 4; s <= w.len / 2 + 3; s++)
           for (let q = -4; q <= 4; q++) {
@@ -1448,11 +1528,25 @@ function darkships(B, r) {
     s.every = 2.5 + r() * 3.5;
     s.ph = r() * s.every;
   });
+  // In about one pass in four a ghost ship comes by, soon after the survey starts (scene time ~5–8 s), on the line
+  // across the view furthest from every ship, and is gone about 30 s later. It's never a target and never a decoy:
+  // it's just there.
+  const ghost = r() < 0.25 ? { start: 4.8 + r() * 3, ...ghostLane(ships) } : null;
+  const ghostAt = t => (ghost && t >= ghost.start && t - ghost.start <= GHOST_TIME ? t - ghost.start : null);
   return {
     targets: ships.filter(s => s.dark),
+    // while it's plainly there (the survey's readout names it)
+    ghost: ghost
+      ? t => {
+          const c = ghostAt(t);
+          return c != null && ghostShip(c) > 0.4;
+        }
+      : null,
     frame(t) {
       ocean(put, n, t, glint);
       ships.forEach(s => ship(put, s.x, s.y, s.a, s.big));
+      const c = ghostAt(t);
+      if (c != null) drawGhost(put, t, c, ghost);
       // a ping: a ring spreading from the position the ship reported, fading as it goes. Silent ships never ping.
       ships.forEach(s => {
         if (s.dark) return;
@@ -1471,6 +1565,131 @@ function darkships(B, r) {
       });
     },
   };
+}
+
+// The ghost ship in dark ships. Green mist gathers thick in open water and an old sailing ship forms inside it; the mist
+// thins as it glides clear, then thickens round it again and it fades away inside it, and the mist goes. c is seconds
+// since it began.
+const GHOST_TIME = 30,
+  ramp = (c, a, b) => Math.max(0, Math.min(1, (c - a) / (b - a))),
+  ghostMist = c => ramp(c, 0, 3) * (1 - 0.65 * ramp(c, 6, 9) + 0.65 * ramp(c, 17, 20)) * (1 - ramp(c, 24, 29)),
+  ghostShip = c => ramp(c, 2.5, 5.5) * (1 - ramp(c, 20, 24));
+const GHOST_GLOW = [70, 255, 140],
+  GHOST_GREEN = [120, 255, 170];
+// its course: the straight line across the view (a slant, and where it crosses the middle) that keeps furthest from
+// every ship
+function ghostLane(ships) {
+  let best = null;
+  for (let a = -0.45; a <= 0.45; a += 0.05)
+    for (let y0 = 18; y0 <= BH - 18; y0 += 2) {
+      const clear = Math.min(...ships.map(s => Math.abs(-(s.x - BW / 2) * Math.sin(a) + (s.y - y0) * Math.cos(a))));
+      if (!best || clear > best.clear) best = { a, y0, clear };
+    }
+  return best;
+}
+function drawGhost(put, t, c, lane) {
+  // gliding a little way along its lane, rocking a little, against the wind and leaving no wake
+  const ca = Math.cos(lane.a),
+    sa = Math.sin(lane.a),
+    along = -55 + (c / GHOST_TIME) * 110,
+    cx = BW / 2 + along * ca,
+    cy = lane.y0 + along * sa + Math.sin(t * 0.7),
+    mist = ghostMist(c),
+    fade = ghostShip(c) * (0.88 + 0.12 * Math.sin(t * 2.3) * Math.sin(t * 5.1)),
+    Z = 0.7, // its size: s runs bow (+) to stern (−), q across
+    at = (s, q) => [cx + (ca * s - sa * q) * Z, cy + (sa * s + ca * q) * Z];
+  // the mist on the water round it, uneven and slowly churning; when it's thick it hides the ship too
+  const drawMist = level => {
+    for (let y = Math.floor(cy - 24); y < cy + 24; y++)
+      for (let x = Math.floor(cx - 34); x < cx + 34; x++) {
+        const dx = x - cx,
+          dy = y - cy,
+          e =
+            Math.hypot((dx * ca + dy * sa) / 30, (-dx * sa + dy * ca) / 15) +
+            0.22 * Math.sin(x * 0.33 + t * 0.6) * Math.sin(y * 0.41 - t * 0.5);
+        if (e >= 1) continue;
+        const g = (1 - e) * level;
+        if (bay(x, y) < g * 1.4) put(x, y, [150, 226, 186], 0.38 * g);
+      }
+  };
+  drawMist(mist);
+  if (fade > 0) {
+    // its ping now and then, like the ships round it, only green
+    const age = c % 4;
+    if (fade > 0.5 && age < 1.4) {
+      const rad = 1 + age * 6,
+        pf = 1 - age / 1.4,
+        steps = Math.ceil(rad * 7);
+      for (let k = 0; k < steps; k++) {
+        const x = cx + Math.cos((k / steps) * Math.PI * 2) * rad,
+          y = cy + Math.sin((k / steps) * Math.PI * 2) * rad;
+        if (bay(Math.round(x), Math.round(y)) < pf + 0.15) put(x, y, GHOST_GREEN, 0.85 * pf + 0.1);
+      }
+    }
+    // the glow round it, pulsing
+    const pulse = 0.8 + 0.2 * Math.sin(t * 1.9);
+    for (let y = Math.floor(cy - 28); y < cy + 28; y++)
+      for (let x = Math.floor(cx - 32); x < cx + 32; x++) {
+        const dx = (x - cx) / Z,
+          dy = (y - cy) / Z,
+          e = Math.hypot((dx * ca + dy * sa) / 16, (-dx * sa + dy * ca) / 6.5);
+        if (e <= 0.9 || e >= 2.8) continue;
+        const g = (1 - (e - 0.9) / 1.9) * pulse;
+        if (bay(x, y) < g * 1.6) put(x, y, GHOST_GLOW, 0.5 * g * fade);
+      }
+    // the hull: round-sterned, pointed at the bow, its deck planked, a raised deck at the stern
+    for (let s = -13; s <= 14; s += 0.3)
+      for (let q = -5; q <= 5; q += 0.3) {
+        let half = 4.4 * Math.sqrt(Math.max(0, 1 - (s / 14) ** 2));
+        if (s > 5) half *= Math.max(0, (14 - s) / 9) ** 0.7;
+        if (Math.abs(q) > half) continue;
+        const col =
+          Math.abs(q) > half - 1 ? [20, 48, 36] : s < -8 ? [104, 140, 116] : Math.round(q * 1.4) % 2 === 0 ? [58, 92, 74] : [80, 118, 96];
+        put(...at(s, q), col, 0.82 * fade);
+      }
+    for (let s = 14; s < 20; s += 0.5) put(...at(s, 0), [60, 84, 70], 0.8 * fade); // the bowsprit
+    // three masts of tattered sails, bellying a little, holes torn in them
+    [-6, 0, 6].forEach((m, i) => {
+      const span = i === 1 ? 7.5 : 6.5;
+      for (let q = -span; q <= span; q += 0.3)
+        for (let w = 0; w < 2; w += 0.3) {
+          const torn = Math.sin(q * 2.7 + i * 5 + w * 3) > 0.55 || (Math.abs(q) > span - 1.5 && Math.sin(q * 9 + i) > 0);
+          if (!torn) put(...at(m + w + Math.cos((q / span) * 1.5) * 1.1, q), [196, 255, 214], 0.8 * fade);
+        }
+      put(...at(m + 0.5, 0), [40, 58, 48], fade);
+    });
+    // lanterns at the bow and the stern, flickering
+    for (const [s, q] of [
+      [12, 0],
+      [-12, 2.5],
+      [-12, -2.5],
+    ]) {
+      const f = 0.6 + 0.4 * Math.sin(t * 7 + s),
+        [x, y] = at(s, q);
+      put(x, y, [210, 255, 220], f * fade);
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ])
+        put(x + dx, y + dy, GHOST_GLOW, 0.5 * f * fade);
+    }
+    // wisps of green smoke: thin curling strands rising off it and trailing away downwind, each drawn through where its
+    // smoke has been, brightest at the head and fading along its length and with age
+    for (let i = 0; i < 10; i++) {
+      const [ox, oy] = at(-11 + ((i * 7.3) % 22), ((i * 3.7) % 6) - 3),
+        head = (t * 0.22 + i / 10) % 1,
+        life = Math.sin(Math.PI * Math.min(1, head * 1.15));
+      for (let j = 0; j < 40; j++) {
+        const age = head - j * 0.007;
+        if (age <= 0) break;
+        const curl = Math.sin(age * 9 + i * 2.1 + t * 0.8) * 4.5 * age;
+        put(ox + 0.45 * age * 34 + 0.9 * curl, oy - 0.9 * age * 34 + 0.45 * curl, GHOST_GREEN, 0.6 * life * (1 - j / 40) * fade);
+      }
+    }
+  }
+  if (mist > 0.45) drawMist((mist - 0.45) * 1.6);
 }
 
 const BUILDERS = { penguins, whales, wildfire, flamingos, aircraft, oil, darkships };
