@@ -1,20 +1,15 @@
 {
- "updated": "2026-12-16T16:28:29+00:00",
+ "updated": "2026-12-17T12:03:27+00:00",
  "launches": [
   {
-   "name": "Kinetica 1 | 2 satellites",
-   "at": "2026-12-16T03:21:00Z",
-   "status": "Success"
-  },
-  {
    "name": "HASTE | Blizzard",
-   "at": "2026-12-16T17:30:00Z",
-   "status": "Go"
+   "at": "2026-12-16T20:39:00Z",
+   "status": "Deployed"
   },
   {
    "name": "Falcon 9 Block 5 | USSF-491",
-   "at": "2026-12-17T02:25:37Z",
-   "status": "Go"
+   "at": "2026-12-17T06:19:16Z",
+   "status": "Success"
   },
   {
    "name": "Ariane 62 | Metop-SG B1",
@@ -50,6 +45,11 @@
    "name": "Electron | LOXSAT 1",
    "at": "2026-12-21T01:45:00Z",
    "status": "TBC"
+  },
+  {
+   "name": "Falcon 9 Block 5 | Starlink Group 15-19",
+   "at": "2026-12-22T20:16:00Z",
+   "status": "Go"
   }
  ]
 }
