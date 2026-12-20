@@ -1,24 +1,9 @@
 {
- "updated": "2026-12-19T11:13:09+00:00",
+ "updated": "2026-12-20T11:21:55+00:00",
  "launches": [
   {
-   "name": "Long March 6A | Yaogan 50-05",
-   "at": "2026-12-18T17:12:00Z",
-   "status": "Success"
-  },
-  {
-   "name": "Falcon 9 Block 5 | Amazon Leo (LF-04)",
-   "at": "2026-12-19T11:18:00Z",
-   "status": "Go"
-  },
-  {
-   "name": "Ariane 62 | Metop-SG B1",
-   "at": "2026-12-20T00:36:00Z",
-   "status": "Go"
-  },
-  {
    "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-   "at": "2026-12-20T20:45:00Z",
+   "at": "2026-12-20T20:59:29Z",
    "status": "Go"
   },
   {
@@ -37,6 +22,16 @@
    "status": "Go"
   },
   {
+   "name": "Ariane 62 | Metop-SG B1",
+   "at": "2026-12-22T00:36:00Z",
+   "status": "Go"
+  },
+  {
+   "name": "Electron | LOX'd & Loaded (LOXSAT 1)",
+   "at": "2026-12-22T01:45:00Z",
+   "status": "Go"
+  },
+  {
    "name": "Vega-C | IRIDE 1",
    "at": "2026-12-23T09:44:25Z",
    "status": "Go"
@@ -49,6 +44,11 @@
   {
    "name": "Long March 2C | Unknown Payload",
    "at": "2026-12-24T14:25:00Z",
+   "status": "Go"
+  },
+  {
+   "name": "Long March 4B | Unknown Payload",
+   "at": "2026-12-26T11:40:00Z",
    "status": "Go"
   }
  ]
