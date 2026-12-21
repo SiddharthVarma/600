@@ -1,24 +1,19 @@
 {
- "updated": "2026-12-20T11:21:55+00:00",
+ "updated": "2026-12-21T13:47:20+00:00",
  "launches": [
   {
-   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-   "at": "2026-12-20T20:59:29Z",
-   "status": "Go"
-  },
-  {
-   "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
-   "at": "2026-12-20T21:00:00Z",
-   "status": "Go"
-  },
-  {
-   "name": "Long March 8A | SatNet LEO Group TBD?",
-   "at": "2026-12-21T00:40:00Z",
-   "status": "Go"
+   "name": "Long March 8A | SatNet LEO Group 32",
+   "at": "2026-12-21T00:46:00Z",
+   "status": "Success"
   },
   {
    "name": "Kuaizhou 11 | Unknown Payload",
    "at": "2026-12-21T18:35:00Z",
+   "status": "Go"
+  },
+  {
+   "name": "Starship | Starlink Group 31-3 (Starship Flight 16)",
+   "at": "2026-12-21T21:01:35Z",
    "status": "Go"
   },
   {
@@ -28,7 +23,7 @@
   },
   {
    "name": "Electron | LOX'd & Loaded (LOXSAT 1)",
-   "at": "2026-12-22T01:45:00Z",
+   "at": "2026-12-23T01:45:00Z",
    "status": "Go"
   },
   {
@@ -37,7 +32,7 @@
    "status": "Go"
   },
   {
-   "name": "Falcon 9 Block 5 | Starlink Group 15-19",
+   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
    "at": "2026-12-23T20:02:00Z",
    "status": "Go"
   },
@@ -50,6 +45,11 @@
    "name": "Long March 4B | Unknown Payload",
    "at": "2026-12-26T11:40:00Z",
    "status": "Go"
+  },
+  {
+   "name": "Smart Dragon 3 | Unknown Payload",
+   "at": "2026-12-27T00:00:00Z",
+   "status": "TBC"
   }
  ]
 }
