@@ -1,6 +1,7 @@
 import { activeEvent } from './events/core.js';
 import { satellites } from './constellation.js';
 import { groundUp } from './ground.js';
+import { noisy } from './noise.js';
 import { pacingStage } from './pacing.js';
 import { state } from './state.js';
 import { STATIONS } from './stations.js';
@@ -33,8 +34,7 @@ const OMENS = [
     'New cults spring up worldwide after night-sky sightings',
     'Space agencies deny alien involvement, blame lost satellites on faulty hardware',
   ],
-  GLITCH_FOR = 3000,
-  NOISE = '░▒▓█';
+  GLITCH_FOR = 3000;
 
 const wire = document.createElement('div');
 wire.className = 'wire';
@@ -253,7 +253,7 @@ function glitch() {
   wire.classList.add('glitch');
   const timer = setInterval(() => {
     const p = 0.1 + (0.5 * (Date.now() - t0)) / GLITCH_FOR;
-    nodes.forEach((n, i) => (n.textContent = Array.from(was[i], c => (c.trim() && Math.random() < p ? NOISE[Math.floor(Math.random() * NOISE.length)] : c)).join('')));
+    nodes.forEach((n, i) => (n.textContent = noisy(was[i], p)));
   }, 90);
   setTimeout(() => {
     clearInterval(timer);

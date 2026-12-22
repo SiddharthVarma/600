@@ -1,7 +1,9 @@
 import { satellites, updateNetwork } from './constellation.js';
 import { dive, diving } from './dive.js';
 import { releaseHeldEvent, windowsBlocked } from './events/core.js';
+import { krakenLive } from './events/creature.js';
 import { fadeCloseModal, launcher, preload, reveal } from './launcher.js';
+import { noisy } from './noise.js';
 import { state } from './state.js';
 
 // Credits: what the hosted-payload customers pay for their data, spent on launches that replace lost satellites. A
@@ -11,12 +13,36 @@ const PAY_FULL = 5,
   LAUNCH_COST = 25,
   RIDESHARE = 4;
 
+// pixel art as an inline svg, one character per pixel ('.' is empty)
+const pixelArt = (cls, rows, shades) =>
+  `<svg class="${cls}" viewBox="0 0 ${rows[0].length} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true">${rows
+    .flatMap((row, y) => [...row].map((c, x) => (shades[c] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${shades[c]}"/>` : '')))
+    .join('')}</svg>`;
 // a small pixel-art gold coin: o rim, h highlight, g gold, d shade
 const PIXELS = ['..oooo..', '.ohhggo.', 'ohggggdo', 'ohgddgdo', 'ohgddgdo', 'oggggddo', '.oddddo.', '..oooo..'],
   SHADES = { o: '#7a4f0e', h: '#fff1b8', g: '#ffd166', d: '#d99a2b' };
-export const COIN = `<svg class="coin" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">${PIXELS.flatMap((row, y) =>
-  [...row].map((c, x) => (SHADES[c] ? `<rect x="${x}" y="${y}" width="1" height="1" fill="${SHADES[c]}"/>` : '')),
-).join('')}</svg>`;
+export const COIN = pixelArt('coin', PIXELS, SHADES);
+// while the creature is here, the coin by the count is its eye: o lid, w white, p iris, k slit pupil. The iris looks
+// left, ahead or right inside the white; shut is a blink.
+const ALMOND = ['....ooooo....', '..oowwwwwoo..', '.owwwwwwwwwo.', 'owwwwwwwwwwwo', '.owwwwwwwwwo.', '..oowwwwwoo..', '....ooooo....'],
+  IRIS = ['.ppp.', 'ppkpp', 'ppkpp', 'ppkpp', '.ppp.'],
+  EYE_SHADES = { o: '#8a4cc0', w: '#f4e2ee', p: '#9b4fd6', k: '#12051c' };
+const gaze = cx =>
+  pixelArt(
+    'coin eye',
+    ALMOND.map((row, y) => [...row].map((c, x) => (c === 'w' && IRIS[y - 1]?.[x - cx + 2] > '.' ? IRIS[y - 1][x - cx + 2] : c)).join('')),
+    EYE_SHADES,
+  );
+const EYES = {
+  left: gaze(4),
+  ahead: gaze(6),
+  right: gaze(8),
+  shut: pixelArt(
+    'coin eye',
+    ['.............', '.............', '.............', 'ooooooooooooo', '..ooooooooo..', '.............', '.............'],
+    EYE_SHADES,
+  ),
+};
 
 let credits = 0;
 const purse = document.getElementById('credits'),
@@ -121,3 +147,52 @@ document.getElementById('launchClose').onclick = closeLaunch;
 render();
 // losses and events change from all over the game, so the button checks in twice a second
 setInterval(render, 500);
+
+// While the creature attacks, the coin by the count is its eye, looking about and now and then blinking. LAUNCH, if
+// it's showing, turns its purple and breaks up like the news crawl (noise.js), round and round: LAUNCH, breaking up
+// into LUNCH, LUNCH, breaking up back into LAUNCH. Its coin goes; both come back once it's gone.
+const LUNCH = [
+  { from: 'LAUNCH', to: 'LAUNCH', ms: [1200, 2200] },
+  { from: 'LAUNCH', to: 'LUNCH', ms: [600, 900], noise: true },
+  { from: 'LUNCH', to: 'LUNCH', ms: [800, 1400] },
+  { from: 'LUNCH', to: 'LAUNCH', ms: [600, 900], noise: true },
+];
+const coin = purse.firstElementChild,
+  pick = a => a[Math.floor(Math.random() * a.length)],
+  between = ([a, b]) => a + Math.random() * (b - a);
+let eyed = false,
+  lookUntil = 0,
+  possessed = false,
+  step = 0,
+  stepFrom = 0,
+  stepFor = 0;
+setInterval(() => {
+  const attack = krakenLive(),
+    t = performance.now();
+  if (attack && t >= lookUntil) {
+    const look = Math.random() < 0.15 ? 'shut' : pick(['left', 'ahead', 'ahead', 'right']);
+    purse.firstElementChild.outerHTML = EYES[look];
+    lookUntil = t + (look === 'shut' ? 140 : between([700, 1900]));
+    eyed = true;
+  } else if (!attack && eyed) {
+    purse.firstElementChild.replaceWith(coin);
+    eyed = false;
+  }
+  if (!attack || launchBtn.hidden) {
+    if (possessed) launchBtn.innerHTML = `LAUNCH · ${LAUNCH_COST} ${COIN}`;
+    launchBtn.classList.remove('possessed');
+    possessed = false;
+    return;
+  }
+  if (!possessed) [possessed, step, stepFrom, stepFor] = [true, 0, t, 1500];
+  launchBtn.classList.add('possessed');
+  if (t - stepFrom >= stepFor) {
+    step = (step + 1) % LUNCH.length;
+    [stepFrom, stepFor] = [t, between(LUNCH[step].ms)];
+  }
+  // in the noise, more letters go to blocks towards the middle, and the word underneath changes halfway through
+  const s = LUNCH[step],
+    k = (t - stepFrom) / stepFor,
+    p = s.noise ? 0.15 + 0.55 * (1 - Math.abs(2 * k - 1)) : 0;
+  launchBtn.innerHTML = `<span><span class="word">${noisy(k < 0.5 ? s.from : s.to, p)}</span> · <span class="cost">${noisy(String(LAUNCH_COST), p * 0.6)}</span></span>`;
+}, 90);

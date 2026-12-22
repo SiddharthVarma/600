@@ -2,8 +2,10 @@ import { satellites } from './constellation.js';
 import { COIN, earn, payFor } from './credits.js';
 import { dive, diving } from './dive.js';
 import { releaseHeldEvent, windowsBlocked } from './events/core.js';
+import { krakenLive } from './events/creature.js';
 import { spectraSeen, state, teaseSeen } from './state.js';
 import { fadeCloseModal, launcher, preload, reveal } from './launcher.js';
+import { noisy } from './noise.js';
 import { touchScroll } from '../shared/touchscroll.js';
 
 const PHONE = matchMedia('(max-width: 600px) and (pointer: coarse)');
@@ -173,8 +175,9 @@ const hostSat = () => {
   return up[Math.floor(Math.random() * up.length)];
 };
 export function pushScience(kind, force = false) {
-  // none while SUDO's walkthrough runs, nor while it's pointing at the first request (so there's only the one it means)
-  if ((state.intro || state.sudoScience) && !force) return;
+  // none while SUDO's walkthrough runs, nor while it's pointing at the first request (so there's only the one it means),
+  // nor while the creature attacks (the requests are away)
+  if ((state.intro || state.sudoScience || krakenLive()) && !force) return;
   // a new kind of request each time, while there's room; galaxy classification first, while the creature's glimpse in
   // it is still to be seen
   const free = Object.keys(REQUESTS).filter(k => !waiting.some(r => r.kind === k) && (k !== 'atmosphere' || planet));
@@ -296,6 +299,37 @@ export function resetScience() {
   state.science = false;
   render();
 }
+
+// The creature arriving: the requests turn its purple and break up like the news crawl (noise.js), more each moment,
+// then fade away. Nothing is lost: once it's gone they fade back in, the noise settling out of them. Their waits and
+// their requesters' lines are paused meanwhile anyway, since nothing opens during an attack.
+const AWAY_FOR = 1500;
+let away = false,
+  awayTimer = 0;
+function breakUp(rising) {
+  clearInterval(awayTimer);
+  const nodes = [...el.querySelectorAll('*')].filter(n => !n.childElementCount && n.textContent.trim()),
+    was = nodes.map(n => n.textContent),
+    t0 = Date.now();
+  el.classList.add('glitch');
+  awayTimer = setInterval(() => {
+    const k = Math.min(1, (Date.now() - t0) / AWAY_FOR),
+      p = 0.1 + 0.6 * (rising ? k : 1 - k);
+    nodes.forEach((n, i) => (n.textContent = noisy(was[i], p)));
+    if (k < 1) return;
+    clearInterval(awayTimer);
+    nodes.forEach((n, i) => (n.textContent = was[i]));
+    if (rising) el.classList.add('away');
+    else el.classList.remove('glitch');
+  }, 90);
+  if (!rising) el.classList.remove('away');
+}
+setInterval(() => {
+  if (krakenLive() === away) return;
+  away = !away;
+  if (!away) render();
+  breakUp(away);
+}, 250);
 
 function card(cls, title, body) {
   const c = document.createElement('div');
