@@ -178,6 +178,32 @@ canvas {
   animation: none;
 }
 
+/* the creature attacking: LAUNCH turns its purple and breaks up between LAUNCH and LUNCH (credits.js), kept one width */
+.launch.possessed {
+  opacity: 0.95;
+  border-color: #b06ce0;
+  color: #b06ce0;
+}
+
+.launch.possessed .word {
+  display: inline-block;
+  width: calc(6ch + 6 * 0.14em);
+  text-align: center;
+}
+
+.launch.possessed .cost {
+  display: inline-block;
+  width: calc(2ch + 2 * 0.14em);
+  text-align: center;
+}
+
+/* and the coin by the count is its eye */
+.coin.eye {
+  width: 2.2em;
+  height: 1.18em;
+  vertical-align: -0.25em;
+}
+
 .gain.spend {
   color: var(--muted);
 }
@@ -1287,6 +1313,34 @@ body:has(.repair-modal.show) .sudo.on {
   color: var(--science);
   font-size: 12px;
   letter-spacing: 0.08em;
+}
+
+/* the creature arriving: the requests break up in its purple and fade away, and come back the same way once it's gone */
+.science {
+  transition:
+    opacity 0.4s,
+    visibility 0.4s;
+}
+
+.science.away {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.science.glitch .alert,
+.science.glitch .science-stack::before,
+.science.glitch .science-stack::after,
+.science.glitch .alert-app,
+.science.glitch .alert-title,
+.science.glitch .alert-body,
+.science.glitch .science-less,
+.science.glitch .science-note {
+  border-color: rgba(176, 108, 224, 0.6);
+  color: #b06ce0;
+}
+
+.science.glitch .science-badge {
+  background: #b06ce0;
 }
 
 /* ---- Phones (portrait) ----
