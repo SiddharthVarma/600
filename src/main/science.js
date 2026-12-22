@@ -176,8 +176,8 @@ const hostSat = () => {
 };
 export function pushScience(kind, force = false) {
   // none while SUDO's walkthrough runs, nor while it's pointing at the first request (so there's only the one it means),
-  // nor while the creature attacks (the requests are away)
-  if ((state.intro || state.sudoScience || krakenLive()) && !force) return;
+  // nor while the creature attacks (the requests are away), nor in the quiet spell after it
+  if ((state.intro || state.sudoScience || krakenLive() || performance.now() < quietUntil) && !force) return;
   // a new kind of request each time, while there's room; galaxy classification first, while the creature's glimpse in
   // it is still to be seen
   const free = Object.keys(REQUESTS).filter(k => !waiting.some(r => r.kind === k) && (k !== 'atmosphere' || planet));
@@ -302,10 +302,13 @@ export function resetScience() {
 
 // The creature arriving: the requests turn its purple and break up like the news crawl (noise.js), more each moment,
 // then fade away. Nothing is lost: once it's gone they fade back in, the noise settling out of them. Their waits and
-// their requesters' lines are paused meanwhile anyway, since nothing opens during an attack.
-const AWAY_FOR = 1500;
+// their requesters' lines are paused meanwhile anyway, since nothing opens during an attack. No new request comes for
+// QUIET_AFTER ms once it's gone, the same spell faults get (core.js).
+const AWAY_FOR = 1500,
+  QUIET_AFTER = 30000;
 let away = false,
-  awayTimer = 0;
+  awayTimer = 0,
+  quietUntil = 0;
 function breakUp(rising) {
   clearInterval(awayTimer);
   const nodes = [...el.querySelectorAll('*')].filter(n => !n.childElementCount && n.textContent.trim()),
@@ -327,7 +330,10 @@ function breakUp(rising) {
 setInterval(() => {
   if (krakenLive() === away) return;
   away = !away;
-  if (!away) render();
+  if (!away) {
+    quietUntil = performance.now() + QUIET_AFTER;
+    render();
+  }
   breakUp(away);
 }, 250);
 
