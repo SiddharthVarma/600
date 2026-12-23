@@ -22,27 +22,23 @@ const pixelArt = (cls, rows, shades) =>
 const PIXELS = ['..oooo..', '.ohhggo.', 'ohggggdo', 'ohgddgdo', 'ohgddgdo', 'oggggddo', '.oddddo.', '..oooo..'],
   SHADES = { o: '#7a4f0e', h: '#fff1b8', g: '#ffd166', d: '#d99a2b' };
 export const COIN = pixelArt('coin', PIXELS, SHADES);
-// while the creature is here, the coin by the count is its eye: o lid, w white, p iris, k slit pupil. The iris looks
-// left, ahead or right inside the white; shut is a blink.
+// while the creature is here, the coin by the count is its eye: o lid, w white, p iris, k slit pupil. The iris, centred
+// at column cx and row cy, moves about inside the white (cut off by the lids); shut is a blink. Each drawn once, kept.
 const ALMOND = ['....ooooo....', '..oowwwwwoo..', '.owwwwwwwwwo.', 'owwwwwwwwwwwo', '.owwwwwwwwwo.', '..oowwwwwoo..', '....ooooo....'],
   IRIS = ['.ppp.', 'ppkpp', 'ppkpp', 'ppkpp', '.ppp.'],
-  EYE_SHADES = { o: '#8a4cc0', w: '#f4e2ee', p: '#9b4fd6', k: '#12051c' };
-const gaze = cx =>
-  pixelArt(
+  SHUT = ['.............', '.............', '.............', 'ooooooooooooo', '..ooooooooo..', '.............', '.............'],
+  EYE_SHADES = { o: '#8a4cc0', w: '#f4e2ee', p: '#9b4fd6', k: '#12051c' },
+  eyes = {};
+const eye = (cx, cy) =>
+  (eyes[cx + ',' + cy] ??= pixelArt(
     'coin eye',
-    ALMOND.map((row, y) => [...row].map((c, x) => (c === 'w' && IRIS[y - 1]?.[x - cx + 2] > '.' ? IRIS[y - 1][x - cx + 2] : c)).join('')),
+    cx == null
+      ? SHUT
+      : ALMOND.map((row, y) =>
+          [...row].map((c, x) => (c === 'w' && IRIS[y - cy + 2]?.[x - cx + 2] > '.' ? IRIS[y - cy + 2][x - cx + 2] : c)).join(''),
+        ),
     EYE_SHADES,
-  );
-const EYES = {
-  left: gaze(4),
-  ahead: gaze(6),
-  right: gaze(8),
-  shut: pixelArt(
-    'coin eye',
-    ['.............', '.............', '.............', 'ooooooooooooo', '..ooooooooo..', '.............', '.............'],
-    EYE_SHADES,
-  ),
-};
+  ));
 
 let credits = 0;
 const purse = document.getElementById('credits'),
@@ -148,7 +144,8 @@ render();
 // losses and events change from all over the game, so the button checks in twice a second
 setInterval(render, 500);
 
-// While the creature attacks, the coin by the count is its eye, looking about and now and then blinking. LAUNCH, if
+// While the creature attacks, the coin by the count is its eye: it follows the mouse (with no mouse, on a phone, it
+// looks about on its own), and now and then blinks. LAUNCH, if
 // it's showing, turns its purple and breaks up like the news crawl (noise.js), round and round: LAUNCH, breaking up
 // into LUNCH, LUNCH, breaking up back into LAUNCH. Its coin goes; both come back once it's gone.
 const LUNCH = [
@@ -160,23 +157,36 @@ const LUNCH = [
 const coin = purse.firstElementChild,
   pick = a => a[Math.floor(Math.random() * a.length)],
   between = ([a, b]) => a + Math.random() * (b - a);
-let eyed = false,
-  lookUntil = 0,
+let mouse = null,
+  shown = null, // the eye drawn now, or null while it's the coin
+  wander = [6, 3],
+  wanderUntil = 0,
+  shutUntil = 0,
+  nextBlink = 0,
   possessed = false,
   step = 0,
   stepFrom = 0,
   stepFor = 0;
+addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') mouse = [e.clientX, e.clientY];
+});
+// where the iris goes to look at the mouse: up to two pixels either side, one up or down, further the further away it is
+function aim() {
+  const r = purse.firstElementChild.getBoundingClientRect(),
+    toward = (d, reach) => Math.max(-1, Math.min(1, d / reach));
+  return [6 + Math.round(toward(mouse[0] - r.left - r.width / 2, 250) * 2), 3 + Math.round(toward(mouse[1] - r.top - r.height / 2, 150))];
+}
 setInterval(() => {
   const attack = krakenLive(),
     t = performance.now();
-  if (attack && t >= lookUntil) {
-    const look = Math.random() < 0.15 ? 'shut' : pick(['left', 'ahead', 'ahead', 'right']);
-    purse.firstElementChild.outerHTML = EYES[look];
-    lookUntil = t + (look === 'shut' ? 140 : between([700, 1900]));
-    eyed = true;
-  } else if (!attack && eyed) {
+  if (attack) {
+    if (t >= nextBlink) [shutUntil, nextBlink] = [t + 140, t + between([3000, 8000])];
+    if (t >= wanderUntil) [wander, wanderUntil] = [[pick([4, 6, 6, 8]), 3], t + between([700, 1900])];
+    const art = t < shutUntil ? eye() : eye(...(mouse ? aim() : wander));
+    if (art !== shown) purse.firstElementChild.outerHTML = shown = art;
+  } else if (shown) {
     purse.firstElementChild.replaceWith(coin);
-    eyed = false;
+    shown = null;
   }
   if (!attack || launchBtn.hidden) {
     if (possessed) launchBtn.innerHTML = `LAUNCH · ${LAUNCH_COST} ${COIN}`;
