@@ -10,7 +10,8 @@ import { svgPoint } from '../shared/util.js';
 const W = 480,
   H = 300,
   REST = { x: 84, y: 196 }, // where the satellite sits
-  BELT = 74, // the home orbit
+  EARTH = { x: W / 2, y: 1060, r: 800 }, // the Earth: its centre (far below the view) and radius
+  BELT = 74, // the home orbit, at its highest (mid-view); it curves round the Earth, falling away to either side
   AIR = 238, // the top of the atmosphere, at its highest
   G = 154, // the Earth's pull, per second²
   K = 6.2, // pull → speed
@@ -30,11 +31,18 @@ const LIME = '#c9ff4d',
   ORANGE = '#ffb347',
   GREY = '#8d9a92';
 const SAY = { bump: 'HIT A NEIGHBOUR', burn: 'TOO LOW · BURNED UP', lost: 'WHOOPS', caught: 'IN THE SLOT' };
+// the home orbit at x: its height there, and its tilt (degrees) so things on it lie along it
+const ORBIT_R = EARTH.y - BELT,
+  beltY = x => EARTH.y - Math.sqrt(ORBIT_R ** 2 - (x - EARTH.x) ** 2),
+  tilt = x => (Math.asin((x - EARTH.x) / ORBIT_R) * 180) / Math.PI;
 
 // a little satellite: a body and two panels
-function Sat({ x, y, fill, glow, scale = 1 }) {
+function Sat({ x, y, fill, glow, scale = 1, rot = 0 }) {
   return (
-    <g transform={`translate(${x} ${y}) scale(${scale})`} style={glow ? { filter: `drop-shadow(0 0 5px ${fill})` } : undefined}>
+    <g
+      transform={`translate(${x} ${y}) rotate(${rot}) scale(${scale})`}
+      style={glow ? { filter: `drop-shadow(0 0 5px ${fill})` } : undefined}
+    >
       <rect x="-3" y="-3" width="6" height="6" fill={fill} />
       <rect x="-10" y="-1.5" width="6" height="3" fill={fill} opacity=".75" />
       <rect x="4" y="-1.5" width="6" height="3" fill={fill} opacity=".75" />
@@ -84,9 +92,9 @@ export function Orbit() {
         s.v.y += G * d;
         s.sat.x += s.v.x * d;
         s.sat.y += s.v.y * d;
-        const hit = neighbours().find(x => Math.hypot(s.sat.x - x, s.sat.y - BELT) < BUMP);
+        const hit = neighbours().find(x => Math.hypot(s.sat.x - x, s.sat.y - beltY(x)) < BUMP);
         let out = null;
-        if (Math.abs(s.sat.y - BELT) < 7 && Math.abs(s.sat.x - s.slot) < GAP) out = 'caught';
+        if (Math.abs(s.sat.y - beltY(s.sat.x)) < 7 && Math.abs(s.sat.x - s.slot) < GAP) out = 'caught';
         else if (hit != null) {
           out = 'bump';
           s.hit = hit - s.slot;
@@ -106,7 +114,7 @@ export function Orbit() {
       s.out = s.hit = null;
       s.phase = 'aim';
     } else if (s.phase === 'caught' || s.phase === 'done') {
-      s.sat = { x: s.slot, y: BELT };
+      s.sat = { x: s.slot, y: beltY(s.slot) };
       if (s.phase === 'caught' && s.t > SETTLE) {
         s.phase = 'done';
         if (window.parent !== window) window.parent.postMessage({ type: 'repair-complete' }, '*');
@@ -225,27 +233,39 @@ export function Orbit() {
         <circle key={i} cx={x} cy={y} r={r} fill="#3d4743" />
       ))}
       {/* the Earth's curve, and the top of its atmosphere */}
-      <circle cx={W / 2} cy="1060" r="800" fill="#14264d" stroke="#3f6fd1" strokeWidth="2" />
-      <circle cx={W / 2} cy="1060" r="822" fill="rgba(255,89,100,.06)" stroke={RED} strokeWidth="1" strokeDasharray="2 5" />
+      <circle cx={EARTH.x} cy={EARTH.y} r={EARTH.r} fill="#14264d" stroke="#3f6fd1" strokeWidth="2" />
+      <circle cx={EARTH.x} cy={EARTH.y} r={EARTH.r + 22} fill="rgba(255,89,100,.06)" stroke={RED} strokeWidth="1" strokeDasharray="2 5" />
       <text x={W - 12} y="250" textAnchor="end" fontSize="8" fill={RED} opacity=".8">
         ATMOSPHERE
       </text>
-      {/* the home orbit: the row, the one hit in red, and the gap */}
-      <line x1="0" y1={BELT} x2={W} y2={BELT} stroke="#3b4540" strokeWidth="1.5" strokeDasharray="1 5" />
-      <text x="10" y={BELT - 10} fontSize="8" fill="#7f8c84">
+      {/* the home orbit, round the Earth: the row, the one hit in red, and the gap */}
+      <path
+        d={`M 0 ${beltY(0)} A ${ORBIT_R} ${ORBIT_R} 0 0 1 ${W} ${beltY(W)}`}
+        fill="none"
+        stroke="#3b4540"
+        strokeWidth="1.5"
+        strokeDasharray="1 5"
+      />
+      <text x="10" y={beltY(10) - 10} fontSize="8" fill="#7f8c84" transform={`rotate(${tilt(10)} 10 ${beltY(10) - 10})`}>
         HOME ORBIT
       </text>
       {neighbours().map(x => (
-        <Sat key={Math.round(x - s.slot)} x={x} y={BELT} fill={s.out === 'bump' && Math.abs(x - s.slot - s.hit) < 1 ? RED : GREY} />
+        <Sat
+          key={Math.round(x - s.slot)}
+          x={x}
+          y={beltY(x)}
+          rot={tilt(x)}
+          fill={s.out === 'bump' && Math.abs(x - s.slot - s.hit) < 1 ? RED : GREY}
+        />
       ))}
       {!caught && (
-        <>
-          <line x1={s.slot - GAP} y1={BELT - 9} x2={s.slot - GAP} y2={BELT + 9} stroke={LIME} strokeWidth="2" />
-          <line x1={s.slot + GAP} y1={BELT - 9} x2={s.slot + GAP} y2={BELT + 9} stroke={LIME} strokeWidth="2" />
-          <text x={s.slot} y={BELT - 14} textAnchor="middle" fontSize="8" fill={LIME}>
+        <g transform={`translate(${s.slot} ${beltY(s.slot)}) rotate(${tilt(s.slot)})`}>
+          <line x1={-GAP} y1="-9" x2={-GAP} y2="9" stroke={LIME} strokeWidth="2" />
+          <line x1={GAP} y1="-9" x2={GAP} y2="9" stroke={LIME} strokeWidth="2" />
+          <text y="-14" textAnchor="middle" fontSize="8" fill={LIME}>
             SLOT
           </text>
-        </>
+        </g>
       )}
       {/* the streak behind it */}
       {streak.map(({ points, a }, i) => (
@@ -276,6 +296,7 @@ export function Orbit() {
       <Sat
         x={s.sat.x}
         y={s.sat.y}
+        rot={caught ? tilt(s.sat.x) : 0}
         fill={s.phase === 'missed' ? RED : s.phase === 'aim' ? '#eef4eb' : LIME}
         glow={s.phase !== 'aim'}
         scale={1.15}
@@ -299,7 +320,7 @@ export function Orbit() {
       view={view}
       boxed
       brief="Drag back from the satellite to aim, and let go to fire. Climb into the gap in the row above."
-      about="A satellite that has sunk needs a burn to climb back up to its place among its neighbours."
+      about="Even in orbit there's a trace of air. It slowly drags satellites lower, so every so often they fire their thrusters to climb back up. Operators call it station-keeping."
       aboutLabel="About this fault"
       result={caught && <Status tone="ok">BACK IN ITS SLOT · ORBIT RAISED</Status>}
     />
