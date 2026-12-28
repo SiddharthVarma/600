@@ -1,25 +1,10 @@
 {
- "updated": "2026-12-27T12:20:25+00:00",
+ "updated": "2026-12-28T15:03:34+00:00",
  "launches": [
-  {
-   "name": "Falcon 9 Block 5 | Starlink Group 15-21",
-   "at": "2026-12-26T22:28:02Z",
-   "status": "Success"
-  },
-  {
-   "name": "Smart Dragon 3 | Geely Constellation Group 07",
-   "at": "2026-12-27T00:51:00Z",
-   "status": "Success"
-  },
-  {
-   "name": "Electron | BlackSky Gen-3 7",
-   "at": "2026-12-27T12:45:00Z",
-   "status": "Go"
-  },
   {
    "name": "Vega-C | IRIDE 1",
    "at": "2026-12-28T09:44:25Z",
-   "status": "Go"
+   "status": "Deployed"
   },
   {
    "name": "Falcon 9 Block 5 | USSF-494",
@@ -50,6 +35,21 @@
    "name": "KAIROS | JSDF SDA Demonstration satellite",
    "at": "2027-01-22T06:00:00Z",
    "status": "Go"
+  },
+  {
+   "name": "Electron | Aspera",
+   "at": "2027-01-29T00:00:00Z",
+   "status": "TBD"
+  },
+  {
+   "name": "Ariane 62 | Metop-SG B1",
+   "at": "2027-01-31T00:00:00Z",
+   "status": "TBD"
+  },
+  {
+   "name": "Falcon 9 Block 5 | Amazon Leo (LF-05)",
+   "at": "2027-01-31T00:00:00Z",
+   "status": "TBD"
   }
  ]
 }
