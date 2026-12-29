@@ -4,15 +4,10 @@ import { EVENT_TYPES, eventBusy, eventDue } from './events/core.js';
 import { fresh } from './fresh.js';
 import { state } from './state.js';
 
-// which fault comes next: the longer one's been away the likelier it is (fresh.js), never the same twice running. The
-// walkthrough's thermal fault counts as the first.
+// which fault comes next: the longer one's been away the likelier it is (fresh.js), never the same twice running.
+// Every fault raised counts, SUDO's walkthrough one too (spawnAnomaly).
 const FAULTS = ['thermal', 'wheel', 'power', 'process', 'orbit', 'solar', 'startracker', 'contact'];
-let faults;
-function freshFaults() {
-  faults = fresh(FAULTS.length);
-  faults.saw('thermal');
-}
-freshFaults();
+let faults = fresh(FAULTS.length);
 const nextAnomalyType = () => faults.pick(FAULTS.filter(t => t !== faults.latest));
 export const MAX_CONCURRENT_ANOMALIES = 2,
   ANOMALY_FAIL_WINDOW = 90; // seconds to fix a fault: time to read the ticket, the terminal and the repair
@@ -47,5 +42,5 @@ export function scheduleAnomaly() {
 }
 
 export function resetAnomalies() {
-  freshFaults();
+  faults = fresh(FAULTS.length);
 }

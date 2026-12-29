@@ -234,8 +234,13 @@ addEventListener('sixhundred:liftoff', () => {
 });
 // a ground station gone offline (ground.js): its region's users are heard from at once, slotted in just after the item
 // coming on screen now (the ones further along are still out of sight, so nothing visibly jumps). With the crawl
-// stopped (folded, or out of the way of an event), they're next once it rolls again.
-const outage = name => item('SHAREHOLDERS', 'holders', span(`Users in ${STATIONS[name].region} are experiencing connection issues.`));
+// stopped (folded, or out of the way of an event), they're next once it rolls again. Either way, if the station is
+// fixed before the line comes into view, it goes unsaid (frame).
+function outage(name) {
+  const el = item('SHAREHOLDERS', 'holders', span(`Users in ${STATIONS[name].region} are experiencing connection issues.`));
+  el.dataset.station = name;
+  return el;
+}
 const rolling = () => !wire.hidden && lane.clientWidth > 0 && !wire.classList.contains('folded') && !wire.classList.contains('quiet');
 addEventListener('sixhundred:station-down', e => {
   if (!rolling()) {
@@ -301,6 +306,9 @@ function frame(t) {
   // the lane must have width on screen: on phones the crawl is hidden by CSS, and a hidden lane measures 0 wide, so
   // filling it would never end (and froze the page)
   if (rolling() && !paused) {
+    const edge = lane.getBoundingClientRect().right;
+    for (const c of run.querySelectorAll('[data-station]'))
+      if (!state.offlineStations.has(c.dataset.station) && c.getBoundingClientRect().left > edge) c.remove();
     while (x + run.offsetWidth < lane.clientWidth + 200) run.append(nextItem());
     x -= SPEED * dt;
     const first = run.firstElementChild;
