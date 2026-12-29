@@ -158,8 +158,10 @@ export function startEvent(kind, sats, more = {}) {
   });
 }
 export function openEventTicket(ev) {
-  // an alien wave has no procedure: the ticket is just the news
-  if (eventActive() || activeEvent !== ev || ev.kind === 'aliens') return;
+  if (eventActive() || activeEvent !== ev) return;
+  // an alien wave has no procedure: its ticket is just the news, except when the wave offers something to do from it
+  // (wave 3's ram run)
+  if (ev.kind === 'aliens') return ev.onOpen?.();
   state.highlighted = ev.sats.filter(s => !s.lost);
   state.highlightAt = performance.now();
   state.selected = null;

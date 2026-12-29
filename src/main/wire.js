@@ -266,6 +266,29 @@ export function storyNews(tag, cls, text) {
   else run.append(el);
 }
 
+// The aliens' hack (aliens.js): while it lasts the crawl turns the hacked red and its text breaks up, new items too;
+// off, everything puts itself back.
+let hackNoise = 0;
+export function storyGlitch(on) {
+  clearInterval(hackNoise);
+  wire.classList.toggle('glitch', on);
+  wire.classList.toggle('alien', on);
+  const leaves = () => [...run.querySelectorAll('span, a')].filter(n => !n.childElementCount);
+  if (on)
+    hackNoise = setInterval(() => {
+      for (const n of leaves()) {
+        n.dataset.was ??= n.textContent;
+        n.textContent = noisy(n.dataset.was, 0.35);
+      }
+    }, 90);
+  else
+    for (const n of leaves())
+      if (n.dataset.was != null) {
+        n.textContent = n.dataset.was;
+        delete n.dataset.was;
+      }
+}
+
 // a requester's line (science.js) is next
 addEventListener('sixhundred:call', e => calls.push(e.detail));
 

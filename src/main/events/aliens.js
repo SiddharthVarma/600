@@ -1,24 +1,49 @@
 import { H, W, ctx, point, satellites, updateNetwork } from '../constellation.js';
 import { storyQuiet, storySay } from '../intro.js';
 import { pacingStage } from '../pacing.js';
-import { arcSaved, endgameReady, isTesting, saveArc, setTesting } from '../progress.js';
+import { panel } from '../panel.js';
+import { arcSaved, endgameReady, finishArc, isTesting, saveArc, setTesting } from '../progress.js';
 import { state } from '../state.js';
-import { storyNews } from '../wire.js';
-import { EVENT_TYPES, activeEvent, eventIncoming, holdForFaults, resolveEvent, startEvent } from './core.js';
+import { termInbox } from '../terminal.js';
+import { storyGlitch, storyNews } from '../wire.js';
+import { callJohn, counterHack, ending, ramRun, transmission } from './aliensui.js';
+import { EVENT_TYPES, activeEvent, eventIncoming, holdForFaults, resolveEvent, setEventIncoming, startEvent } from './core.js';
 
-// The endgame: the aliens whose air the player has been reading come for the constellation. It's an arc of beats with
-// normal play in between (faults, science requests and ground incidents carry on in the breaks; no other big event
-// comes until it's over): odd news and a shimmer at the screen's right edge, John G's call, the aliens hacking SUDO and
-// the terminal to play their transmission, then three waves. The cube, their ship, is there from the first wave, mostly
-// past the right edge, showing a little more each wave. Wave 1: it fires missiles at satellites; click them to
-// intercept. (Waves 2 and 3, the call, the hack and the ending come in later steps.)
+// The endgame: the aliens whose air the player has been reading come for the constellation. An arc of beats with normal
+// play in between (faults, science requests and ground incidents carry on in the breaks; no other big event comes until
+// it's over):
+//   hints   odd news on the crawl, a shimmer at the screen's right edge, SUDO noticing it
+//   call    John G's video call: SETI has spotted something coming through the Oort cloud
+//   hack    the aliens take SUDO over (red, GUEST ACCESS), the crawl breaks up, the ops computer opens their
+//           transmission by itself: "so you've been spying on us"
+//   wave1   the cube, their ship, a sliver at the edge, fires missiles at satellites: click them to intercept
+//   break1  2–3 minutes of normal play (time to launch replacements), the news reacting
+//   wave2   it peeks further in and sends a self-destruct order to 120 satellites through the backdoor its video left
+//           in SUDO; SUDO hacks back the same way (aliensui.js): grab their cipher key from their memory, crack their
+//           login to cancel the order, or lose the 120; SUDO copies their schematic either way
+//   break2  the schematic shows 4 weak points, vents to its core: we'll have to fly satellites into it
+//   wave3   it comes fully in and fires its heaviest barrage; then the ram run: 4 satellites into its 4 weak points
+//   win     it comes apart; John G calls to say well done
+//   end     EARTH SAVED, credits, KEEP PLAYING
+// The cube is there from wave 1, mostly past the right edge, showing a little more each wave. A wave is an event like
+// any other (it waits for a quiet moment; meanwhile fault timers pause and the science stack glitches away).
 // It starts once the player has done everything (progress.js), at a quiet moment after the visit's opening; a visit
-// that ends mid-arc picks up at the next wave. ?endgame (or ?endgame=wave1, a beat) and triggerEndgame() start a test
-// run that saves nothing.
+// that ends mid-arc picks up at the next wave, after a word from John G. ?endgame (or ?endgame=wave2, any beat) and
+// triggerEndgame() start a test run that saves nothing. Copy is placeholder until the user approves the wording.
 const PHONE = matchMedia('(max-width: 600px) and (pointer: coarse)');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a),
   pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const RAMS = 4, // satellites flown into the weak points: never let the missiles take the constellation below this
+  ARMED = 120; // satellites wave 2's self-destruct order goes to
+const up = () => satellites.filter(s => !s.lost);
 
 // ---------------------------------------------------------------- the cube
 // Where it sits for each beat: x of its near edge (from the right of the screen), how solid it looks, how much it
@@ -30,9 +55,10 @@ const CUBE = {
   peek: { at: () => W - 190, a: 0.92, f: 0.2 },
   full: { at: () => W * 0.8, a: 1, f: 0 },
 };
-const cube = { state: 'hidden', x: null, alpha: 0, last: 0 };
-export const reveal = k => (cube.state = k);
-// its front face: greebles, panel seams, blinking lights and bumper stickers, drawn in its own 600 × 600 space
+const cube = { state: 'hidden', x: null, alpha: 0, last: 0, weak: false, hit: 0, dying: 0 };
+const reveal = k => (cube.state = k);
+// its front face: greebles, panel seams, blinking lights and bumper stickers, drawn in its own 600 × 600 space; once
+// the schematic has given them away, its 4 weak points too
 const SHADES = ['#24272d', '#2d3138', '#17191d', '#353941', '#1e2126'],
   GREEBLE = Array.from({ length: 220 }, () => [rnd(0, 590), rnd(0, 590), rnd(6, 60), rnd(4, 30), pick(SHADES)]),
   LIGHTS = Array.from({ length: 140 }, () => [rnd(0, 596), rnd(0, 596), pick(['#ff5964', '#ffb347', '#ff5964'])]),
@@ -40,7 +66,14 @@ const SHADES = ['#24272d', '#2d3138', '#17191d', '#353941', '#1e2126'],
     ['MY OTHER CAR IS A DEATH STAR', '#eeeeea', '#222'],
     ['HONK IF YOU WANT PROBING', '#f2c14e', '#222'],
     ['I ♥ EARTH (FOR DINNER)', '#ff5964', '#fff'],
+  ],
+  WEAK = [
+    [150, 150],
+    [410, 190],
+    [210, 350],
+    [440, 380],
   ];
+const FIRE = ['#ffd166', '#ff8a3d', '#ff5964', '#fff1b8', '#9aa0a8'];
 const geom = () => {
   const s = H * 0.78,
     a = W * 0.34;
@@ -51,6 +84,25 @@ const onFace = (u, v) => {
   const { x0, y0, s, a, b } = geom();
   return [x0 + (u / 600) * a, y0 - (u / 600) * b + (v / 600) * s];
 };
+function weakPoint(wx, wy, i, t) {
+  if (cube.hit > i) {
+    ctx.fillStyle = '#060606';
+    ctx.fillRect(wx - 30, wy - 30, 60, 60);
+    return;
+  }
+  for (let k = 0; k < 8; k++) {
+    ctx.fillStyle = k % 2 ? '#f2c14e' : '#111';
+    ctx.fillRect(wx - 34 + k * 8.5, wy - 34, 8.5, 6);
+    ctx.fillRect(wx - 34 + k * 8.5, wy + 28, 8.5, 6);
+  }
+  const p = 0.6 + 0.4 * Math.sin(t / 200 + i);
+  ctx.fillStyle = `rgba(255,140,60,${0.5 * p})`;
+  ctx.fillRect(wx - 30, wy - 28, 60, 56);
+  ctx.fillStyle = `rgba(255,220,140,${p})`;
+  ctx.fillRect(wx - 16, wy - 14, 32, 28);
+  ctx.fillStyle = '#3a1a10';
+  for (let k = 0; k < 4; k++) ctx.fillRect(wx - 16, wy - 12 + k * 7, 32, 2);
+}
 // behind everything, like the flare's sun
 export function drawCube(t) {
   const C = CUBE[cube.state],
@@ -61,6 +113,17 @@ export function drawCube(t) {
   cube.alpha += (C.a - cube.alpha) * Math.min(1, dt * 1.8);
   let al = cube.alpha;
   if (C.f) al *= 1 - C.f * 0.5 * (Math.sin(t * 0.023) * 0.5 + 0.5) * (Math.sin(t * 0.0031) > 0.3 ? 1 : 0.2);
+  // coming apart: bursts all over it for two seconds, fading out over three
+  if (cube.dying) {
+    const age = (t - cube.dying) / 1000;
+    al *= Math.max(0, 1 - age / 3);
+    if (age < 2 && Math.random() < 0.35) spark(...onFace(rnd(60, 560), rnd(60, 560)), 40, FIRE, 240);
+    if (age > 3) {
+      cube.dying = 0;
+      cube.alpha = 0;
+      reveal('hidden');
+    }
+  }
   if (al <= 0.01 || cube.x > W + 40) return;
   const { x0, y0, s, a, b } = geom();
   ctx.save();
@@ -105,6 +168,7 @@ export function drawCube(t) {
     ctx.fillStyle = fg;
     ctx.fillText(txt, 49 + i * 40, 486 + i * 34);
   });
+  if (cube.weak) WEAK.forEach(([wx, wy], i) => weakPoint(wx, wy, i, t));
   ctx.restore();
   // half cloaked: thin red tears across its visible edge now and then
   if (C.f > 0.3 && Math.random() < 0.3) {
@@ -113,15 +177,19 @@ export function drawCube(t) {
   }
 }
 
-// ---------------------------------------------------------------- missiles
-// Each flies a curve from the cube to a satellite, re-aimed as the satellite moves, and weaves in its last stretch so
-// it can't just be clicked where it's about to be. Click one to intercept it; one that arrives destroys its satellite.
+// ---------------------------------------------------------------- missiles, and wave 2's flagged satellites
+// Each missile flies a curve from the cube to a satellite, re-aimed as the satellite moves, and weaves in its last
+// stretch so it can't just be clicked where it's about to be. Click one to intercept it; one that arrives destroys its
+// satellite.
 const FLIGHT = [3500, 4500], // ms
   HIT_R = () => (PHONE.matches ? 28 : 18); // how near a click has to be
 let missiles = [],
   sparks = [],
-  intercepted = 0;
+  intercepted = 0,
+  flagged = new Set(), // wave 2: the satellites the uplink is talking to
+  beam = false;
 function fire(dur) {
+  if (up().length - missiles.length <= RAMS) return; // always keep enough to ram it
   // outer rings on the right-hand side, nearest the cube; any satellite if none of those are free
   const free = s => !s.lost && !s.anomaly && !s.rejoining,
     near = satellites.filter(s => free(s) && s.ring >= 4 && s.sx > W * 0.5 && s.sx < W && s.sy > 0 && s.sy < H),
@@ -162,7 +230,7 @@ function spark(x, y, n, cols, sp) {
     sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.4, 1), col: pick(cols) });
   }
 }
-// for the console: where the missiles are, and how many have been stopped
+// for the console: the arc's beat, where the missiles are, and how many have been stopped
 export const alienDebug = () => ({ beat, intercepted, heads: missiles.map(m => missileAt(m, performance.now()).slice(0, 2)) });
 // a click on the rings during a wave: the nearest missile within reach is intercepted
 export function alienClick(x, y) {
@@ -183,10 +251,27 @@ export function alienClick(x, y) {
   }
   return true;
 }
-// over the rings: trails, glowing heads, red lock rings on their targets, and the sparks of intercepts
+// over the rings: wave 2's beams and flagged satellites, missile trails, glowing heads, red lock rings on their
+// targets, and sparks
 export function drawAliens(t) {
   const dt = Math.min(0.05, (t - (drawAliens.last || t)) / 1000);
   drawAliens.last = t;
+  if (flagged.size) {
+    const [bx, by] = onFace(16, 300);
+    let i = 0;
+    for (const s of flagged) {
+      if (s.lost || s.sx == null) continue;
+      if (beam && i++ % 6 === 0) {
+        ctx.strokeStyle = `rgba(197,140,255,${0.12 + 0.1 * Math.sin(t / 250 + i)})`;
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(s.sx, s.sy);
+        ctx.stroke();
+      }
+      ctx.fillStyle = Math.floor(t / 330 + s.id) % 2 ? '#c58cff' : '#ff5964';
+      ctx.fillRect(s.sx - 1.5, s.sy - 1.5, 3, 3);
+    }
+  }
   missiles = missiles.filter(m => {
     const [x, y, k] = missileAt(m, t);
     m.trail.push([x, y]);
@@ -238,13 +323,34 @@ export function drawAliens(t) {
 }
 
 // ---------------------------------------------------------------- the arc
-// Placeholder copy (from the mocks) until the user approves the wording.
+const JOHN_WARN = [
+    { s: 'Sergeant John G here.' },
+    { s: 'SETI just called me. SETI never calls me!' },
+    { s: 'Their deep space probes have spotted something coming through the Oort cloud.' },
+    { s: "Whatever you've been poking at out there, it's coming to poke back." },
+    { s: 'Get your birds ready. NOW!', loud: true },
+  ],
+  JOHN_BACK = [{ s: 'Sergeant John G here.' }, { s: "They're still up there. Get your birds ready." }],
+  JOHN_WIN = [
+    { s: 'Sergeant John G here.' },
+    { s: 'I just watched that thing come apart on six screens.' },
+    { s: 'You threw your own satellites at it. That takes guts.' },
+    { s: 'Earth owes you one, folks. HOO-RAH!', loud: true },
+  ],
+  VIDEO = [
+    "So. You've been spying on us.",
+    'We saw you reading our air.',
+    'Last time we checked, you were apes playing in the dirt.',
+    'Now you poke at the stars.',
+    'We should have destroyed you long ago.',
+  ];
 let gen = 0,
   beat = null;
 export const arcBeat = () => beat;
-// a test run goes four times as fast through the waits
-const wait = ms => sleep(ms * (isTesting() ? 0.25 : 1));
+// a test run goes twice as fast through the waits (SUDO's lines still get their full time)
+const wait = ms => sleep(ms * (isTesting() ? 0.5 : 1));
 const lostCount = () => satellites.filter(s => s.lost).length;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : word === word.toUpperCase() ? 'S' : 's'}`;
 // a wave waits for a quiet moment, like any event: no window open, no other event, and no open fault ticket (holding back
 // new faults and ground incidents while it waits for those to clear). A test run doesn't wait for faults.
 async function clearForWave(live) {
@@ -266,8 +372,14 @@ async function salvos(list, live) {
   await sleep(1500);
   while (missiles.length && live()) await sleep(300);
 }
+// a missile wave's ticket counts what's in the air
+function countMissiles(ev) {
+  return setInterval(() => {
+    const n = missiles.length;
+    if (n) ev.body = `${plural(n, 'missile')} inbound · click them to intercept`;
+  }, 300);
+}
 const BEATS = {
-  // odd news, then a shimmer at the edge and SUDO noticing it
   async hints() {
     if (!isTesting()) saveArc('hints');
     storyNews('UNCONFIRMED', 'unconfirmed', 'Amateur astronomers report an object near GEO moving against traffic.');
@@ -280,13 +392,40 @@ const BEATS = {
     storyNews('SHAREHOLDERS', 'holders', 'Is that... a cube?');
     await wait(15000);
   },
-  // John G's call (next step)
-  async call() {},
-  // the aliens hack SUDO and play their transmission (next step)
-  async hack() {
-    if (!isTesting()) saveArc('wave1');
+  async call(live) {
+    if (!(await clearForWave(live))) return;
+    await callJohn(JOHN_WARN);
+    await wait(20000);
   },
-  // wave 1: the cube, a sliver at the edge, fires three salvos
+  async hack(live) {
+    if (!(await clearForWave(live))) return;
+    setEventIncoming(true); // nothing new arrives while they have the controls
+    // each of SUDO's lines gets its full time on screen before the next thing happens
+    setTimeout(() => storyGlitch(true), 1500);
+    await storySay("Incoming file on the ops computer. I didn't ask for a fil—", 1800, { cut: true });
+    await storySay('Hello, little operators.', 2600, { hacked: true });
+    await storySay('We left you something.', 2400, { hacked: true });
+    // the ops computer opens by itself
+    state.selected = null;
+    state.highlighted = [];
+    // (not in fleet mode, whose status line would be rewritten every second)
+    panel.classList.remove('fleet');
+    panel.classList.add('open');
+    document.getElementById('satName').textContent = 'OPS COMPUTER · INBOX';
+    document.getElementById('status').className = 'status degraded';
+    document.getElementById('status').textContent = 'STATUS: 1 NEW FILE · SENDER UNKNOWN';
+    document.getElementById('log').textContent = '';
+    await termInbox();
+    await sleep(600);
+    await transmission(VIDEO);
+    panel.classList.remove('open');
+    await storySay('Prepare for invasion.', 3000, { hacked: true });
+    storyGlitch(false);
+    setEventIncoming(false);
+    storySay("I'm back. They were in my systems. And that thing at the edge just moved. Brace!", 7000);
+    if (!isTesting()) saveArc('wave1');
+    await wait(8000);
+  },
   async wave1(live) {
     if (!(await clearForWave(live))) return;
     reveal('sliver');
@@ -296,10 +435,7 @@ const BEATS = {
     storySay('Click the missiles before they reach the satellites!', 5000);
     storyNews('UNCONFIRMED', 'unconfirmed', 'Unidentified craft firing on satellites in low Earth orbit.');
     const ev = activeEvent,
-      count = setInterval(() => {
-        const n = missiles.length;
-        ev.body = n ? `${n} missile${n > 1 ? 's' : ''} inbound · click them to intercept` : 'Reloading…';
-      }, 300);
+      count = countMissiles(ev);
     await salvos(
       [
         [2500, 4],
@@ -311,13 +447,12 @@ const BEATS = {
     clearInterval(count);
     if (!live() || activeEvent !== ev) return;
     const lost = lostCount() - before;
-    ev.log = `HOSTILE CRAFT HOLDING FIRE · ${lost ? `${lost} SATELLITE${lost > 1 ? 'S' : ''} LOST` : 'ALL SATELLITES HELD'}`;
-    ev.hint = `${intercepted} missile${intercepted === 1 ? '' : 's'} intercepted · it has pulled back, for now`;
+    ev.log = `HOSTILE CRAFT HOLDING FIRE · ${lost ? `${plural(lost, 'SATELLITE')} LOST` : 'ALL SATELLITES HELD'}`;
+    ev.hint = `${plural(intercepted, 'missile')} intercepted · it has pulled back, for now`;
     resolveEvent(new Set());
     reveal('shimmer');
     if (!isTesting()) saveArc('wave2');
   },
-  // 2–3 minutes of normal play; the news reacts, and there's time to launch replacements
   async break1() {
     storyNews('UNCONFIRMED', 'unconfirmed', 'Insurers add an "alien activity" clause to satellite policies.');
     storySay("It's stopped firing. For now. If we have the credits, now's the time to replace what we lost.", 8000);
@@ -327,18 +462,135 @@ const BEATS = {
     storyNews('SHAREHOLDERS', 'holders', 'Whatever that was, put it in the quarterly report.');
     await wait(rnd(30000, 90000));
   },
+  async wave2(live) {
+    if (!(await clearForWave(live))) return;
+    reveal('peek');
+    const n = Math.min(ARMED, Math.max(0, up().length - RAMS));
+    flagged = new Set(shuffle(up().filter(s => !s.anomaly)).slice(0, n));
+    beam = true;
+    startEvent('aliens', [], {
+      title: '??? · SELF-DESTRUCT ORDER',
+      body: `${plural(flagged.size, 'satellite')} armed · SUDO is hacking back`,
+    });
+    const ev = activeEvent;
+    storyNews('UNCONFIRMED', 'unconfirmed', 'Satellites seen blinking out of sync over three continents.');
+    await storySay(`They're using the door that video left in me. ${flagged.size} of our satellites just got a self-destruct order.`, 4500);
+    if (!live()) return;
+    const how = await counterHack(flagged.size);
+    beam = false;
+    if (!live() || activeEvent !== ev) return;
+    const doomed = [...flagged].filter(s => !s.lost);
+    if (how === 'lost')
+      doomed.forEach((s, i) =>
+        setTimeout(() => {
+          s.lost = true;
+          updateNetwork();
+        }, i * 12),
+      );
+    flagged = new Set();
+    cube.weak = true;
+    ev.log = how === 'won' ? 'ORDER CANCELLED · SCHEMATIC COPIED' : `SELF-DESTRUCT · ${plural(doomed.length, 'SATELLITE')} LOST`;
+    ev.hint = how === 'won' ? 'their ship has 4 weak points' : 'SUDO copied their files first: 4 weak points';
+    resolveEvent(new Set());
+    reveal('sliver');
+    if (!isTesting()) saveArc('wave3');
+  },
+  async break2() {
+    await wait(9000);
+    storyNews('UNCONFIRMED', 'unconfirmed', 'Leaked schematic shows vents straight to the core. Engineers call it "a choice".');
+    storySay("Four weak points. Vents straight to its core. Missiles won't reach them. We'll have to fly satellites in.", 9000);
+    await wait(40000);
+    storyNews('MILITARY COMMS', 'military', 'Pick four birds you can live without.');
+    await wait(50000);
+    storyNews('SHAREHOLDERS', 'holders', "Wait, you're going to crash them into WHAT?");
+    await wait(rnd(30000, 90000));
+  },
+  async wave3(live) {
+    if (!(await clearForWave(live))) return;
+    cube.weak = true;
+    reveal('full');
+    intercepted = 0;
+    const before = lostCount();
+    startEvent('aliens', [], { title: '??? · MOTHERSHIP IN ORBIT', body: 'Heavy fire inbound · click the missiles to intercept' });
+    const ev = activeEvent,
+      count = countMissiles(ev);
+    storySay('Here it comes. Keep them off us, then we go for those weak points.', 6000);
+    await salvos(
+      [
+        [3000, 6],
+        [5500, 7],
+        [5500, 8],
+      ],
+      live,
+    );
+    clearInterval(count);
+    if (!live() || activeEvent !== ev) return;
+    // its turrets reloading: the window to ram it, opened from the ticket (or straight away after a while)
+    ev.body = `Weak points exposed · click here to send ${RAMS} satellites in`;
+    storySay(`Its turrets are reloading. Now! Click the ticket and send ${RAMS} satellites into those weak points.`, 12000);
+    await new Promise(r => {
+      ev.onOpen = r;
+      setTimeout(r, 20000);
+    });
+    ev.onOpen = null;
+    storyQuiet();
+    const lostOnRun = await ramRun();
+    if (!live() || activeEvent !== ev) return;
+    // the ones flown in, and any shot down on the way, are gone
+    up()
+      .filter(s => !s.anomaly)
+      .slice(0, RAMS + lostOnRun)
+      .forEach(s => {
+        s.lost = true;
+        s.taken = true; // flown away, not blown up here: no burst on the rings
+      });
+    updateNetwork();
+    cube.hit = WEAK.length;
+    cube.dying = performance.now();
+    const lost = lostCount() - before;
+    ev.log = 'MOTHERSHIP DESTROYED · ALL FOUR WEAK POINTS';
+    ev.hint = `${plural(lost, 'satellite')} gave everything · ${plural(intercepted, 'missile')} intercepted`;
+    resolveEvent(new Set());
+    if (!isTesting()) finishArc();
+    storyNews('UNCONFIRMED', 'unconfirmed', 'Mothership breaks up over low Earth orbit. Insurers quietly relieved.');
+    await sleep(3500);
+  },
+  async win() {
+    await callJohn(JOHN_WIN);
+    storyNews('SHAREHOLDERS', 'holders', 'Record quarter. Thanks, aliens.');
+  },
+  async end() {
+    const stats = [`${up().length} of 600 satellites still flying`, 'mothership destroyed · 4 of 4 weak points'];
+    await ending([...stats, "the aliens won't be back"]);
+    storySay("Back to work, then. The faults won't fix themselves.", 6000);
+  },
 };
 const ORDER = Object.keys(BEATS);
 async function runArc(from) {
   const my = ++gen,
     live = () => my === gen;
   state.arc = true;
+  // picking up mid-arc on a new visit: a word from John G first, then a little while before the wave
+  if (!isTesting() && ['wave1', 'wave2', 'wave3'].includes(from)) {
+    if (!(await clearForWave(live))) return;
+    reveal(from === 'wave1' ? 'shimmer' : 'sliver');
+    cube.weak = from === 'wave3';
+    await callJohn(JOHN_BACK);
+    await wait(45000);
+  }
+  // jumping into a test run part way: the scene as it would be by then
+  if (isTesting()) {
+    const at = ORDER.indexOf(from);
+    if (at > ORDER.indexOf('hints')) reveal('shimmer');
+    cube.weak = at > ORDER.indexOf('wave2');
+    if (cube.weak) reveal('sliver');
+    if (at > ORDER.indexOf('wave3')) reveal('hidden');
+  }
   for (const b of ORDER.slice(ORDER.indexOf(from))) {
     if (!live()) return;
     beat = b;
     await BEATS[b](live);
   }
-  // the rest of the arc comes in later steps; for now it stops here
   if (live()) {
     state.arc = false;
     beat = null;
@@ -355,8 +607,8 @@ setInterval(() => {
   if (activeEvent || eventIncoming || state.intro) return;
   runArc(from);
 }, 1000);
-// The backdoor, for testing on dev or the live site: ?endgame starts the arc as soon as SUDO hands over, ?endgame=wave1
-// from that beat; triggerEndgame('wave1') from the console starts it at once. Either way nothing is saved.
+// The backdoor, for testing on dev or the live site: ?endgame starts the arc as soon as SUDO hands over, ?endgame=wave2
+// from that beat; triggerEndgame('wave2') from the console starts it at once. Either way nothing is saved.
 export function triggerEndgame(from = 'hints') {
   if (!ORDER.includes(from)) return `beats: ${ORDER.join(', ')}`;
   setTesting(true);
@@ -381,7 +633,12 @@ export function resetAliens() {
   state.arc = false;
   missiles = [];
   sparks = [];
+  flagged = new Set();
+  beam = false;
+  Object.assign(cube, { weak: false, hit: 0, dying: 0 });
   reveal('hidden');
   storyQuiet();
+  storyGlitch(false);
+  setEventIncoming(false);
   if (activeEvent?.kind === 'aliens') resolveEvent(new Set());
 }
