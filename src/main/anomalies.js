@@ -1,20 +1,19 @@
 import { pushAnomalyAlert } from './alerts.js';
 import { satellites } from './constellation.js';
 import { EVENT_TYPES, eventBusy, eventDue } from './events/core.js';
+import { fresh } from './fresh.js';
 import { state } from './state.js';
 
-let lastAnomalyType = 'thermal',
-  anomalyBag = [];
-function nextAnomalyType() {
-  if (!anomalyBag.length)
-    anomalyBag = ['thermal', 'wheel', 'power', 'process', 'orbit', 'solar', 'startracker', 'contact'].sort(() => Math.random() - 0.5);
-  let next = anomalyBag.pop();
-  if (next === lastAnomalyType) {
-    anomalyBag.unshift(next);
-    next = anomalyBag.pop() || 'solar';
-  }
-  return next;
+// which fault comes next: the longer one's been away the likelier it is (fresh.js), never the same twice running. The
+// walkthrough's thermal fault counts as the first.
+const FAULTS = ['thermal', 'wheel', 'power', 'process', 'orbit', 'solar', 'startracker', 'contact'];
+let faults;
+function freshFaults() {
+  faults = fresh(FAULTS.length);
+  faults.saw('thermal');
 }
+freshFaults();
+const nextAnomalyType = () => faults.pick(FAULTS.filter(t => t !== faults.latest));
 export const MAX_CONCURRENT_ANOMALIES = 2,
   ANOMALY_FAIL_WINDOW = 90; // seconds to fix a fault: time to read the ticket, the terminal and the repair
 // everyday faults under way (event satellites don't count, so faults keep coming while an event ticket waits)
@@ -33,7 +32,7 @@ export function trySpawnAnomaly(max = MAX_CONCURRENT_ANOMALIES) {
 export function spawnAnomaly(s, type) {
   s.anomaly = true;
   s.anomalyType = type;
-  lastAnomalyType = s.anomalyType;
+  faults.saw(type);
   s.countdown = ANOMALY_FAIL_WINDOW;
   pushAnomalyAlert(s);
 }
@@ -48,6 +47,5 @@ export function scheduleAnomaly() {
 }
 
 export function resetAnomalies() {
-  anomalyBag = [];
-  lastAnomalyType = 'thermal';
+  freshFaults();
 }

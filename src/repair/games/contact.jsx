@@ -121,7 +121,8 @@ export function Contact() {
   };
   const up = () => setDragging(false);
 
-  const [ax, ay] = plot(ant[0], ant[1]);
+  // once locked, the dish's autotrack centres it on the satellite, so the crosshair moves onto where it really is
+  const [ax, ay] = phase === 'locked' ? plot(...view.truth) : plot(ant[0], ant[1]);
   const [px, py] = plot(...toAzEl(pass.pred(view.t)));
   const trackPts = pass.track.map(([a, e]) => plot(a, e).join(',')).join(' ');
   const sigColor = view.sig >= THRESH ? '#c9ff4d' : view.sig > 40 ? '#ffd166' : '#ff5964';
@@ -185,10 +186,11 @@ export function Contact() {
           <circle cx={ax} cy={ay} r={lockPx} fill="none" stroke={sigColor} strokeWidth="1.8" />
           <line x1={ax - 11} y1={ay} x2={ax + 11} y2={ay} stroke={sigColor} strokeWidth="1" />
           <line x1={ax} y1={ay - 11} x2={ax} y2={ay + 11} stroke={sigColor} strokeWidth="1" />
-          {view.truth &&
+          {/* missed: where the satellite really was */}
+          {phase === 'los' &&
             (() => {
               const [tx, ty] = plot(...view.truth);
-              return <circle cx={tx} cy={ty} r="10" fill="none" stroke={phase === 'locked' ? '#c9ff4d' : '#ff5964'} strokeWidth="1.5" />;
+              return <circle cx={tx} cy={ty} r="10" fill="none" stroke="#ff5964" strokeWidth="1.5" />;
             })()}
           {bars.map((th, i) => (
             <rect key={th} x={10 + i * 8} y={30 - (6 + i * 5)} width="5" height={6 + i * 5} fill={view.sig >= th ? '#c9ff4d' : '#2a332f'} />

@@ -124,6 +124,157 @@ function makeAerial() {
   g.fillRect(100, 59, 1, 2);
   return c;
 }
+// Around the pad, side-on for the countdown and lift-off, all as at Vandenberg: the Pacific to the west and the
+// chaparral hills inland, the marine fog drifting in low off the sea, two lightning masts with a wire between them and
+// red beacons blinking, the water tower that floods the pad at ignition to soak up the noise, the hangar the rocket is
+// put together in, a liquid oxygen sphere and the access road. Half of launches are at twilight: the afterglow low in
+// the west over the sea, floodlights on the rocket, the hangar's windows lit. On some, a whale spouts out at sea.
+const DUSK = Math.random() < 0.5,
+  WHALE = Math.random() < 1 / 3,
+  mix = (a, b, k) => a.map((c, j) => Math.round(c + (b[j] - c) * k)),
+  rgb = a => `rgb(${a.join(',')})`,
+  dim = col => (DUSK ? mix(col, [12, 16, 30], 0.72) : col);
+function surroundings(b, G, t) {
+  const R = (x, y, w, h, col) => {
+      b.fillStyle = col;
+      b.fillRect(Math.round(x), Math.round(y), w, h);
+    },
+    C = col => rgb(dim(col));
+  // the sea, glinting, out to the horizon; the hills rising out of it inland, the beach along their foot
+  R(0, G - 8, BW, 8, C([46, 98, 164]));
+  for (let i = 0; i < 6; i++)
+    R((i * 29 + Math.floor(t * 3)) % 44, G - 7 + (i % 3) * 2, 2, 1, DUSK ? 'rgba(255,170,120,.5)' : 'rgba(190,220,255,.7)');
+  for (let x = 40; x < BW; x++) {
+    const far = Math.round((13 + Math.sin(x * 0.045) * 4 + Math.sin(x * 0.11 + 2) * 2) * Math.min(1, (x - 40) / 30)),
+      near = Math.round((6 + Math.sin(x * 0.07 + 1) * 3) * clamp((x - 52) / 20, 0, 1));
+    if (far) R(x, G - far, 1, far, C([150, 160, 140]));
+    if (near) R(x, G - near, 1, near, C([118, 128, 84]));
+    if (x < 60) R(x, G - 2, 1, 2, C([205, 186, 140]));
+  }
+  // the whale: every six seconds or so, a spout rising and falling away
+  const st = t % 6;
+  if (WHALE && st < 1.2) {
+    const hgt = Math.round(Math.sin((st / 1.2) * Math.PI) * 5);
+    for (let i = 0; i < hgt; i++) R(17 + (i > 3 ? (i % 2 ? -1 : 1) : 0), G - 6 - i, 1, 1, `rgba(235,245,255,${0.9 - (st / 1.2) * 0.5})`);
+    R(15, G - 6, 5, 1, C([30, 60, 100]));
+  }
+  // the marine layer, drifting in
+  for (let i = 0; i < 9; i++) {
+    const fx = ((i * 37 + t * 2.2) % 210) - 30,
+      fy = G - 9 + (i % 3) * 2;
+    b.fillStyle = DUSK ? 'rgba(120,120,150,.35)' : 'rgba(235,240,245,.45)';
+    b.fillRect(Math.round(fx), fy, 26 + (i % 4) * 6, 3);
+    b.fillRect(Math.round(fx + 5), fy - 2, 14, 2);
+  }
+  R(0, G, BW, BH, C([92, 118, 70]));
+  R(0, G, BW, 1, C([130, 140, 96]));
+  // the lightning masts, the wire between them, their beacons
+  const blink = Math.floor(t * 1.2) % 2 === 0;
+  [62, 100].forEach(x => {
+    R(x, G - 74, 1, 74, C([120, 126, 130]));
+    R(x - 1, G - 75, 3, 1, C([120, 126, 130]));
+    if (blink) R(x, G - 76, 1, 1, '#ff4040');
+  });
+  for (let x = 62; x <= 100; x++) R(x, G - 74 + Math.round(4 * Math.sin(((x - 62) / 38) * Math.PI)), 1, 1, C([70, 76, 80]));
+  // the water tower
+  R(110, G - 42, 1, 42, C([150, 150, 145]));
+  R(119, G - 42, 1, 42, C([150, 150, 145]));
+  for (let y = G - 40; y < G; y += 8) for (let x = 110; x < 120; x++) if ((x - 110 + (y >> 3)) % 4 === 0) R(x, y, 1, 1, C([130, 130, 126]));
+  R(108, G - 54, 14, 12, C([222, 222, 214]));
+  R(108, G - 54, 14, 1, C([240, 240, 232]));
+  R(121, G - 54, 1, 12, C([170, 170, 164]));
+  R(109, G - 56, 12, 2, C([200, 200, 192]));
+  R(114, G - 57, 2, 1, C([200, 200, 192]));
+  if (blink) R(115, G - 58, 1, 1, '#ff4040');
+  // the hangar, partly off the right edge, its doors shut; lit windows at twilight
+  R(128, G - 20, 40, 20, C([186, 182, 170]));
+  R(128, G - 22, 40, 2, C([150, 146, 136]));
+  R(134, G - 16, 20, 16, C([120, 118, 110]));
+  for (let x = 136; x < 154; x += 3) R(x, G - 16, 1, 16, C([104, 102, 96]));
+  if (DUSK) for (let i = 0; i < 4; i++) R(156 + (i % 2) * 2, G - 18 + (i >> 1) * 4, 1, 1, '#ffd98a');
+  // the liquid oxygen sphere, on its legs
+  R(51, G - 3, 1, 3, C([120, 120, 116]));
+  R(57, G - 3, 1, 3, C([120, 120, 116]));
+  b.fillStyle = C([226, 228, 224]);
+  b.beginPath();
+  b.arc(54.5, G - 7.5, 4.5, 0, Math.PI * 2);
+  b.fill();
+  R(57, G - 10, 1, 5, C([180, 184, 182]));
+  // the access road
+  R(0, G + 6, BW, 2, C([96, 96, 92]));
+  for (let x = 2; x < BW; x += 8) R(x, G + 6, 3, 1, C([170, 166, 140]));
+  // floodlights from the masts onto the rocket, at twilight
+  if (DUSK)
+    [62, 100].forEach(x => {
+      b.fillStyle = 'rgba(255,240,200,.09)';
+      b.beginPath();
+      b.moveTo(x, G - 40);
+      b.lineTo(78, G - 60);
+      b.lineTo(83, G);
+      b.lineTo(77, G);
+      b.closePath();
+      b.fill();
+      R(x, G - 40, 1, 1, '#fff2c0');
+    });
+  // the pad's own tower
+  R(90, G - 44, 3, 44, C([91, 98, 102]));
+  for (let y = 0; y < 44; y += 6) R(86, G - 44 + y, 4, 1, C([91, 98, 102]));
+}
+// the sky at twilight: dark above, the afterglow low down and strongest in the west, all going black with height
+function duskSky(b, h, G) {
+  const up = clamp(h / 20000, 0, 1);
+  for (let y = 0; y < BH; y++) {
+    const k = clamp((y - 20) / (G - 20), 0, 1);
+    for (let x = 0; x < BW; x += 4) {
+      let col = mix([10, 14, 40], [60, 50, 90], k * 0.8);
+      col = mix(col, [250, 140, 90], k ** 3 * (0.35 + 0.65 * (1 - x / BW)));
+      b.fillStyle = rgb(mix(col, [2, 3, 6], up));
+      b.fillRect(x, y, 4, 1);
+    }
+  }
+}
+// the gulls, as the count starts: cruising across, until they scatter at ignition
+const flock = () =>
+  Array.from({ length: 5 }, (_, i) => ({
+    x: -10 - i * 7 - Math.random() * 6,
+    y: 30 + Math.random() * 18,
+    ph: Math.random() * 6,
+    vx: 6 + Math.random() * 2,
+    vy: 0,
+  }));
+function gull(b, x, y, up, col) {
+  b.fillStyle = col;
+  b.fillRect(x, y, 1, 1);
+  [-2, -1, 1, 2].forEach(dx => b.fillRect(x + dx, up ? y - 1 : y + (Math.abs(dx) > 1 ? 1 : 0), 1, 1));
+}
+// the UFO, once the sky's gone black: it zips in from the right, stops by the rocket for a look, and darts off
+const UFO_ALT = 60000;
+function ufo(b, u) {
+  const ease = k => 1 - (1 - k) ** 3;
+  let x, y, streak;
+  if (u < 0.45) [x, y, streak] = [172 - 60 * ease(u / 0.45), 24 + 10 * ease(u / 0.45), 1 - ease(u / 0.45)];
+  else if (u < 1.6) [x, y, streak] = [112, 34 + Math.sin((u - 0.45) * 7) * 1.2, 0];
+  else {
+    const k = ((u - 1.6) / 0.3) ** 2;
+    [x, y, streak] = [112 - 142 * k, 34 - 26 * k, Math.min(1, k * 4)];
+  }
+  x = Math.round(x);
+  y = Math.round(y);
+  if (streak > 0.05) {
+    b.fillStyle = `rgba(170,255,210,${0.35 * streak})`;
+    b.fillRect(x + 4, y + 1, Math.round(18 * streak), 1);
+  }
+  const R = (dx, dy, w, col) => {
+    b.fillStyle = col;
+    b.fillRect(x + dx, y + dy, w, 1);
+  };
+  R(-1, -2, 3, 'rgba(170,240,255,.85)');
+  R(-2, -1, 5, '#9aa4ad');
+  R(-4, 0, 9, '#c8d0d6');
+  for (let i = 0; i < 5; i++) R(-4 + i * 2, 0, 1, (Math.floor(u * 8) + i) % 3 === 0 ? '#c9ff4d' : '#5b6670');
+  R(-2, 1, 5, '#6c7680');
+}
+
 const WHITE = '#e8ecef',
   SHADE = '#b3bcc4',
   BLACK = '#15181a';
@@ -202,7 +353,8 @@ export function Launch() {
     sim.current.at = performance.now() / 1000;
     let raf,
       last = performance.now() / 1000,
-      reported = false;
+      reported = false,
+      around = null; // the gulls and the UFO, fresh for each countdown
     const loop = () => {
       const now = performance.now() / 1000,
         dt = Math.min(0.05, now - last),
@@ -264,6 +416,10 @@ export function Launch() {
           sh = BH / z;
         b.imageSmoothingEnabled = false;
         b.drawImage(aerial, clamp(PAD_AT[0] - sw / 2, 0, BW - sw), clamp(PAD_AT[1] - sh / 2, 0, BH - sh), sw, sh, 0, 0, BW, BH);
+        if (DUSK) {
+          b.fillStyle = 'rgba(12,16,40,.62)';
+          b.fillRect(0, 0, BW, BH);
+        }
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(buf, 0, 0, ctx.canvas.width, ctx.canvas.height);
         hudText(ctx, 'ACQUIRING · 34.6°N 120.6°W', 'left', 'top');
@@ -275,12 +431,21 @@ export function Launch() {
         return;
       }
       const h = s.h,
-        tilt = (Math.min(30, (90 - s.gam) * 0.5) * Math.PI) / 180;
-      b.fillStyle = sky(h);
-      b.fillRect(0, 0, BW, BH);
-      const starA = clamp((h - 20000) / 30000, 0, 1);
+        tilt = (Math.min(30, (90 - s.gam) * 0.5) * Math.PI) / 180,
+        ground = Math.round(103 + h * 0.12), // the pad, dropping away
+        // real seconds from the countdown starting, and from lift-off (the ground is long gone by stage separation)
+        fromCount = phase === 'count' ? since : phase === 'ascent' ? COUNTDOWN + since : 1e3,
+        lift = fromCount - COUNTDOWN;
+      if (!around || (phase === 'count' && around.at !== s.at)) around = { at: s.at, gulls: flock(), ufoAt: null };
+      if (DUSK) duskSky(b, h, ground);
+      else {
+        b.fillStyle = sky(h);
+        b.fillRect(0, 0, BW, BH);
+      }
+      // at twilight the brighter stars are already out over the pad
+      const starA = DUSK ? Math.max(0.35, clamp(h / 30000, 0, 1)) : clamp((h - 20000) / 30000, 0, 1);
       STARS.forEach(([x, y, a]) => {
-        if (starA * a < 0.15) return;
+        if (starA * a < 0.15 || (DUSK && y > ground - 30)) return;
         b.fillStyle = `rgba(230,236,255,${starA * a})`;
         b.fillRect(x, y, 1, 1);
       });
@@ -302,25 +467,37 @@ export function Launch() {
       CLOUDS.forEach(c => {
         const y = 64 - (c.alt - h) * 0.02;
         if (y < -8 || y > BH + 8) return;
-        b.fillStyle = 'rgba(240,244,250,.85)';
+        b.fillStyle = DUSK ? 'rgba(120,110,150,.8)' : 'rgba(240,244,250,.85)';
         b.fillRect(Math.round(c.x - c.w / 2), Math.round(y), Math.round(c.w), 3);
         b.fillRect(Math.round(c.x - c.w / 3), Math.round(y - 2), Math.round(c.w * 0.6), 2);
       });
-      // the pad, dropping away
-      const groundY = 103 + h * 0.12;
-      if (groundY < BH) {
-        b.fillStyle = '#3c7a43';
-        b.fillRect(0, Math.round(groundY), BW, BH);
-        b.fillStyle = '#5b6266';
-        b.fillRect(90, Math.round(groundY) - 44, 3, 44);
-        for (let y = 0; y < 44; y += 6) b.fillRect(86, Math.round(groundY) - 44 + y, 4, 1);
-        // smoke from the flame trench at lift-off
-        if (phase === 'ascent' || phase === 'count') {
-          const puff = phase === 'ascent' ? Math.min(1, s.T / 4) : 0;
-          b.fillStyle = 'rgba(225,228,230,.8)';
-          for (let i = 0; i < 10; i++) {
-            const spread = 6 + puff * 40;
-            b.fillRect(Math.round(80 + Math.cos(i * 1.7) * spread * (i / 10)) - 3, Math.round(groundY) - 3 - (i % 3) * 2 * puff, 6, 3);
+      // the pad and everything round it, dropping away (the masts stand well above the ground)
+      if (ground < BH + 80) {
+        surroundings(b, ground, now);
+        // a pickup drives in along the road and parks by the hangar before the count ends
+        const tx = Math.round(Math.max(132, 175 - fromCount * 9)),
+          ty = ground + 3;
+        b.fillStyle = rgb(dim([210, 210, 200]));
+        b.fillRect(tx, ty, 7, 2);
+        b.fillRect(tx, ty - 2, 3, 2);
+        b.fillStyle = rgb(dim([90, 140, 190]));
+        b.fillRect(tx, ty - 2, 2, 1);
+        b.fillStyle = BLACK;
+        b.fillRect(tx + 1, ty + 2, 1, 1);
+        b.fillRect(tx + 5, ty + 2, 1, 1);
+        if (DUSK) {
+          b.fillStyle = '#fff2c0';
+          b.fillRect(tx - 1, ty, 1, 1);
+        }
+        // the deluge: water floods the pad a second before lift-off, and comes off it as a cloud of steam
+        if (lift > -1.2) {
+          const steam = lift > 0,
+            grow = Math.min(lift, 3);
+          b.fillStyle = steam ? 'rgba(236,240,244,.75)' : 'rgba(170,210,255,.7)';
+          for (let i = 0; i < 16; i++) {
+            const reach = steam ? 18 + grow * 22 : 6 * clamp((lift + 1.2) / 1.2, 0, 1),
+              rise = Math.abs(Math.sin(i * 2.1)) * (steam ? 3 + grow * 4 : 1);
+            b.fillRect(Math.round(80 + ((i / 16) * 2 - 1) * reach) - 3, ground - 2 - Math.round(rise), 6, 3);
           }
         }
       }
@@ -391,6 +568,19 @@ export function Launch() {
           Math.min(6, Math.floor(k * 6)),
         );
       }
+      // the gulls: cruising across in the count, scattering up and away at ignition
+      around.gulls.forEach((g, i) => {
+        if (lift > -0.3 && !g.flee) [g.flee, g.vx, g.vy] = [true, (i % 2 ? 1 : -1) * (18 + Math.random() * 14), -(10 + Math.random() * 10)];
+        g.x += g.vx * dt;
+        g.y += (g.vy + (g.flee ? 0 : Math.sin(now + g.ph) * 2)) * dt;
+        const gx = Math.round(g.x),
+          gy = Math.round(g.y + (ground - 103) * 0.6);
+        if (gx > -3 && gx < BW + 3 && gy > -3 && gy < BH + 3)
+          gull(b, gx, gy, Math.floor(now * (g.flee ? 10 : 4) + g.ph) % 2, DUSK ? '#20222c' : '#f4f6f8');
+      });
+      // the UFO, every launch, once it's dark up here
+      if (h > UFO_ALT) around.ufoAt ??= now;
+      if (around.ufoAt != null && now - around.ufoAt < 2) ufo(b, now - around.ufoAt);
 
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(buf, 0, 0, ctx.canvas.width, ctx.canvas.height);
