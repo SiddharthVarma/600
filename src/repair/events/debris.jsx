@@ -3,7 +3,8 @@ import { Header } from '../shared/ui.jsx';
 
 export function Debris() {
   const DURATION = 30,
-    HIT_LIMIT = 2;
+    HIT_LIMIT = 3,
+    SAFE_MS = 2000; // after a hit, nothing can hit it again for this long (it blinks meanwhile)
   const W = 300,
     H = 400,
     SHIP_Y = 362,
@@ -35,6 +36,7 @@ export function Debris() {
   const shipXRef = useRef(shipX);
   const debrisRef = useRef([]);
   const hitsRef = useRef(0);
+  const safeRef = useRef(0); // the frame time it can be hit again from
   const idRef = useRef(0);
 
   useEffect(() => {
@@ -91,7 +93,9 @@ export function Debris() {
         ];
       }
 
+      // while it's safe, debris passes straight through it
       let hitThisFrame = false;
+      const safe = ts < safeRef.current;
       debrisRef.current = debrisRef.current
         .map(d => ({ ...d, y: d.y + d.vy * dt, rot: d.rot + d.rotSpeed * dt }))
         .filter(d => {
@@ -101,7 +105,7 @@ export function Debris() {
             dh = t.h * 0.9;
           const overlapX = Math.abs(d.x - shipXRef.current) < dw / 2 + SHIP_W / 3.2;
           const overlapY = Math.abs(d.y - SHIP_Y) < dh / 2 + SHIP_H / 3.2;
-          if (overlapX && overlapY) {
+          if (overlapX && overlapY && !safe) {
             hitThisFrame = true;
             return false;
           }
@@ -116,6 +120,7 @@ export function Debris() {
           setPhase('impact'); // freeze-frame: stop the loop here, hold on the moment of impact
           return;
         }
+        safeRef.current = ts + SAFE_MS;
         setFlash(true);
         setTimeout(() => setFlash(false), 220);
       }
@@ -189,6 +194,7 @@ export function Debris() {
             y={SHIP_Y - SHIP_H / 2}
             width={SHIP_W}
             height={SHIP_H}
+            opacity={phase === 'run' && performance.now() < safeRef.current && Math.floor(performance.now() / 120) % 2 ? 0.3 : 1}
             style={{ filter: flash ? 'drop-shadow(0 0 8px #ff5964)' : 'drop-shadow(0 0 4px #c9ff4d)' }}
           />
           {flash && <rect x="0" y="0" width={W} height={H} fill="rgba(255,89,100,.28)" />}

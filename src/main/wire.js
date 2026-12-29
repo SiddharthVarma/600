@@ -158,11 +158,10 @@ const make = {
       liftoff = false;
       return item('SHAREHOLDERS', 'holders', span('Liftoff!!! Woohoo!'));
     }
-    if (stationDown) {
-      const region = STATIONS[stationDown].region;
-      stationDown = null;
-      return item('SHAREHOLDERS', 'holders', span(`Users in ${region} are experiencing connection issues.`));
-    }
+    // only while that station is still offline: fixed before its turn came, it goes unsaid
+    const down = stationDown;
+    stationDown = null;
+    if (down && state.offlineStations.has(down)) return outage(down);
     const line = situation().line;
     recovered = false;
     return item('SHAREHOLDERS', 'holders', span(line));
@@ -233,10 +232,21 @@ addEventListener('sixhundred:liftoff', () => {
   liftoff = true;
   holdersNext = true;
 });
-// a ground station gone offline (ground.js): its region's users are heard from next
+// a ground station gone offline (ground.js): its region's users are heard from at once, slotted in just after the item
+// coming on screen now (the ones further along are still out of sight, so nothing visibly jumps). With the crawl
+// stopped (folded, or out of the way of an event), they're next once it rolls again.
+const outage = name => item('SHAREHOLDERS', 'holders', span(`Users in ${STATIONS[name].region} are experiencing connection issues.`));
+const rolling = () => !wire.hidden && lane.clientWidth > 0 && !wire.classList.contains('folded') && !wire.classList.contains('quiet');
 addEventListener('sixhundred:station-down', e => {
-  stationDown = e.detail;
-  holdersNext = true;
+  if (!rolling()) {
+    stationDown = e.detail;
+    holdersNext = true;
+    return;
+  }
+  const edge = lane.getBoundingClientRect().right,
+    coming = [...run.children].find(c => c.getBoundingClientRect().right > edge);
+  if (coming) coming.after(outage(e.detail));
+  else run.append(outage(e.detail));
 });
 
 // a requester's line (science.js) is next
@@ -290,7 +300,7 @@ function frame(t) {
   last = t;
   // the lane must have width on screen: on phones the crawl is hidden by CSS, and a hidden lane measures 0 wide, so
   // filling it would never end (and froze the page)
-  if (!wire.hidden && lane.clientWidth > 0 && !paused && !wire.classList.contains('folded') && !wire.classList.contains('quiet')) {
+  if (rolling() && !paused) {
     while (x + run.offsetWidth < lane.clientWidth + 200) run.append(nextItem());
     x -= SPEED * dt;
     const first = run.firstElementChild;
