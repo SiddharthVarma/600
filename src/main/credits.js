@@ -4,6 +4,7 @@ import { releaseHeldEvent, windowsBlocked } from './events/core.js';
 import { krakenLive } from './events/creature.js';
 import { fadeCloseModal, launcher, preload, reveal } from './launcher.js';
 import { noisy } from './noise.js';
+import { noteLaunch } from './progress.js';
 import { state } from './state.js';
 
 // Credits: what the hosted-payload customers pay for their data, spent on launches that replace lost satellites. A
@@ -114,6 +115,7 @@ export function closeLaunch() {
 // slots (the same rise as a satellite rejoining its orbit) behind the window
 export function launchMessage(data) {
   if (data.type === 'launch-complete' && L.shown) {
+    noteLaunch();
     credits -= LAUNCH_COST;
     lostSats()
       .slice(0, L.count)

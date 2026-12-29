@@ -23,13 +23,17 @@ export let activeEvent = null,
   pulses = [],
   eventIncoming = false;
 export const eventActive = () => !!activeEvent && activeEvent.phase === 'running'; // a pending event's ticket doesn't lock anything
-// no repair, science or launch window can open: while an event's minigame is running, and for the whole of the
-// creature's attack, which plays out on the main screen (a window over it would hide the tentacles taking satellites)
-export const windowsBlocked = () => eventActive() || (!!activeEvent && activeEvent.kind === 'kraken');
+// an attack played out on the main screen rather than in a window: the creature, or an alien wave (aliens.js). While
+// one lasts, everyday fault timers pause, no fault or science request arrives, and the stack glitches away
+export const screenAttack = () => !!activeEvent && (activeEvent.kind === 'kraken' || activeEvent.kind === 'aliens');
+// no repair, science or launch window can open: while an event's minigame is running, and for the whole of an attack on
+// the main screen (a window over it would hide the tentacles taking satellites, or the missiles coming in)
+export const windowsBlocked = () => eventActive() || screenAttack();
 // no new celestial event while one is live or on its way (a flare builds up for a few seconds before it has a ticket)
 export const eventBusy = () => !!activeEvent || eventIncoming || state.intro;
-// the quiet spell after an event: no new celestial event until it's over (everyday faults have their own, shorter one)
-export const eventsResting = () => performance.now() < state.eventsAfter;
+// the quiet spell after an event: no new celestial event until it's over (everyday faults have their own, shorter one).
+// The alien arc keeps it quiet the whole way through: it's the only big thing happening until it's over
+export const eventsResting = () => performance.now() < state.eventsAfter || state.arc;
 // and never the same kind twice in a row (the creature too): one that comes due straight after its own kind skips its turn
 let lastKind = null;
 export const eventRepeats = kind => kind === lastKind;
@@ -100,6 +104,8 @@ export const EVENTS = {
     title: 'PARKER SOLAR PROBE · SOLAR FLARE DETECTED',
   },
   kraken: { window: 45, script: null, name: 'UNIDENTIFIED CONTACT', title: 'SETI · UNIDENTIFIED.... CREATURE???' }, // played on the main screen, no procedure
+  // an alien wave (aliens.js): on the main screen too, ended by aliens.js rather than by its countdown
+  aliens: { window: 9999, script: null, name: 'HOSTILE CRAFT', title: '??? · HOSTILE CRAFT IN ORBIT' },
   grb: {
     window: 100, // the same 100 s its minigame gives, as one countdown from ticket to fix
     script: 'grb_scrub.py',
@@ -114,6 +120,7 @@ export const EVENTS = {
 export const EVENT_TYPES = ['debris', 'flare', 'bitflip', 'kraken'];
 const planeTag = ev => String(ev.sats[0].ring + 1).padStart(2, '0');
 export function eventTicketBody(ev) {
+  if (ev.body) return ev.body; // set by the event itself (an alien wave counts its missiles)
   if (ev.phase === 'running') return 'Response in progress.';
   const m = `${Math.floor(ev.left / 60)}:${String(ev.left % 60).padStart(2, '0')}`;
   if (ev.kind === 'kraken') return 'It needs to feed...';
@@ -123,7 +130,8 @@ export function eventTicketBody(ev) {
       ? `Radio blackout in ${m} · ${ev.sats.length} satellites`
       : `${ev.sats.length} satellites corrupted · fault spreads in ${m}`; // a GRB arrives at light speed: the damage is already done
 }
-export function startEvent(kind, sats) {
+// more: anything else the event carries from the start (an alien wave's title and ticket text)
+export function startEvent(kind, sats, more = {}) {
   lastKind = kind;
   sats.forEach(s => {
     s.anomaly = true;
@@ -138,10 +146,11 @@ export function startEvent(kind, sats) {
     phase: 'pending',
     tickAt: now,
     bits: Array.from({ length: 18 }, () => ({ da: Math.random() * 0.3 - 0.15, dr: Math.random() * 10 - 5, sz: 1 + Math.random() * 1.4 })),
+    ...more,
   };
   pushAlert({
     event: activeEvent,
-    title: EVENTS[kind].title,
+    title: activeEvent.title || EVENTS[kind].title,
     body: eventTicketBody(activeEvent),
     crit: true,
     sticky: true,
@@ -149,7 +158,8 @@ export function startEvent(kind, sats) {
   });
 }
 export function openEventTicket(ev) {
-  if (eventActive() || activeEvent !== ev) return;
+  // an alien wave has no procedure: the ticket is just the news
+  if (eventActive() || activeEvent !== ev || ev.kind === 'aliens') return;
   state.highlighted = ev.sats.filter(s => !s.lost);
   state.highlightAt = performance.now();
   state.selected = null;
@@ -282,8 +292,10 @@ export function resolveEvent(saved) {
   const n = ev.sats.length,
     k = ev.sats.filter(s => saved.has(s.id)).length,
     all = k === n;
-  const [log, hint] =
-    ev.kind === 'kraken'
+  // an alien wave brings its own result lines
+  const [log, hint] = ev.log
+    ? [ev.log, ev.hint]
+    : ev.kind === 'kraken'
       ? [
           all
             ? 'THE CREATURE HAS RETREATED... FOR NOW. · ALL SATELLITES HELD'

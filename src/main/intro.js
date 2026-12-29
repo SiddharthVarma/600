@@ -465,8 +465,7 @@ function typeCorrupted(el) {
 // where it sits: in the left column under the tickets (their width, just below the EMERGENCY one), the one part of the
 // screen that's clear of the constellation; on phones, along the bottom
 const alertsCol = document.getElementById('alerts');
-function placeAside() {
-  const b = aside.el;
+function placeAside(b = aside.el) {
   let x, y;
   if (PHONE.matches) {
     x = 12;
@@ -515,3 +514,25 @@ setInterval(() => {
   }
   placeAside();
 }, 250);
+
+// SUDO's lines during the alien arc (aliens.js): typed out in the usual bubble, in the same place as its event lines
+// (under the tickets; along the bottom on phones), gone after ms. A new one replaces the last.
+let story = null;
+function closeStory() {
+  if (!story) return;
+  clearInterval(story.timer);
+  clearInterval(story.follow);
+  clearTimeout(story.leave);
+  story.el.remove();
+  story = null;
+}
+export function storySay(line, ms = 6000) {
+  closeStory();
+  const el = asideBubble(false);
+  story = { el, timer: typeInto(el.querySelector('.sudo-text'), say(line)) };
+  story.leave = setTimeout(closeStory, ms);
+  // the ticket column changes height as tickets come and go, so it keeps following it
+  story.follow = setInterval(() => placeAside(el), 250);
+  placeAside(el);
+}
+export const storyQuiet = closeStory;

@@ -342,7 +342,8 @@ export function scheduleKraken() {
 // now: skip the warning (for testing from the console).
 let omen = 0;
 export function triggerKraken(now = false) {
-  if (omen || eventRepeats('kraken')) return;
+  // never during the alien arc (aliens.js)
+  if (omen || eventRepeats('kraken') || state.arc) return;
   if (!teaseSeen()) {
     state.krakenAwaitsTease = true;
     return;

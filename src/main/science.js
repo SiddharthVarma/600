@@ -1,11 +1,11 @@
 import { satellites } from './constellation.js';
 import { COIN, earn, payFor } from './credits.js';
 import { dive, diving } from './dive.js';
-import { releaseHeldEvent, windowsBlocked } from './events/core.js';
-import { krakenLive } from './events/creature.js';
+import { activeEvent, releaseHeldEvent, screenAttack, windowsBlocked } from './events/core.js';
 import { spectraSeen, state, teaseSeen } from './state.js';
 import { fadeCloseModal, launcher, preload, reveal } from './launcher.js';
 import { noisy } from './noise.js';
+import { noteScience } from './progress.js';
 import { touchScroll } from '../shared/touchscroll.js';
 
 const PHONE = matchMedia('(max-width: 600px) and (pointer: coarse)');
@@ -177,8 +177,9 @@ const hostSat = () => {
 };
 export function pushScience(kind, force = false) {
   // none while SUDO's walkthrough runs, nor while it's pointing at the first request (so there's only the one it means),
-  // nor while the creature attacks (the requests are away), nor in the quiet spell after it
-  if ((state.intro || state.sudoScience || krakenLive() || performance.now() < quietUntil) && !force) return;
+  // nor during an attack on the main screen, the creature or an alien wave (the requests are away), nor in the quiet
+  // spell after it
+  if ((state.intro || state.sudoScience || screenAttack() || performance.now() < quietUntil) && !force) return;
   // a new kind of request each time, while there's room; galaxy classification first, while the creature's glimpse in
   // it is still to be seen
   const free = Object.keys(REQUESTS).filter(k => !waiting.some(r => r.kind === k) && (k !== 'atmosphere' || planet));
@@ -277,6 +278,7 @@ export function closeScience() {
 // messages from the science window
 export function scienceMessage(data) {
   if (data.type === 'science-complete' && opened) {
+    noteScience(opened.kind);
     waiting = waiting.filter(r => r !== opened);
     const pay = payFor(data);
     earn(pay);
@@ -305,7 +307,8 @@ export function resetScience() {
   render();
 }
 
-// The creature arriving: the requests turn its purple and break up like the news crawl (noise.js), more each moment,
+// The creature arriving (or an alien wave, in red): the requests turn its purple and break up like the news crawl
+// (noise.js), more each moment,
 // then fade away. Nothing is lost: once it's gone they fade back in, the noise settling out of them. Their waits and
 // their requesters' lines are paused meanwhile anyway, since nothing opens during an attack. No new request comes for
 // QUIET_AFTER ms once it's gone, the same spell faults get (core.js).
@@ -320,6 +323,8 @@ function breakUp(rising) {
     was = nodes.map(n => n.textContent),
     t0 = Date.now();
   el.classList.add('glitch');
+  // in the creature's purple, or the aliens' red
+  if (rising) el.classList.toggle('alien', activeEvent?.kind === 'aliens');
   awayTimer = setInterval(() => {
     const k = Math.min(1, (Date.now() - t0) / AWAY_FOR),
       p = 0.1 + 0.6 * (rising ? k : 1 - k);
@@ -328,12 +333,12 @@ function breakUp(rising) {
     clearInterval(awayTimer);
     nodes.forEach((n, i) => (n.textContent = was[i]));
     if (rising) el.classList.add('away');
-    else el.classList.remove('glitch');
+    else el.classList.remove('glitch', 'alien');
   }, 90);
   if (!rising) el.classList.remove('away');
 }
 setInterval(() => {
-  if (krakenLive() === away) return;
+  if (screenAttack() === away) return;
   away = !away;
   if (!away) {
     quietUntil = performance.now() + QUIET_AFTER;

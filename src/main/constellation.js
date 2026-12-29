@@ -1,6 +1,7 @@
 import { drawHighlight } from './alerts.js';
 import { ANOMALY_FAIL_WINDOW } from './anomalies.js';
 import { drawEarth } from './earth.js';
+import { drawAliens, drawCube } from './events/aliens.js';
 import { drawEventFx, flareFlicker } from './events/core.js';
 import { drawKraken } from './events/creature.js';
 import { drawGRB, grbRing } from './events/grb.js';
@@ -114,6 +115,7 @@ function drawBursts(t) {
 export function draw(t) {
   ctx.clearRect(0, 0, W, H);
   drawSun(t);
+  drawCube(t);
   const slow = 1,
     unit = orbitUnit(),
     cx = W * 0.5,
@@ -195,6 +197,7 @@ export function draw(t) {
   drawBursts(t);
   drawEventFx(t);
   drawKraken(t);
+  drawAliens(t);
   drawHighlight(t);
   drawSunFlash();
   drawGRB(t);

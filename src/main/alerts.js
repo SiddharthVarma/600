@@ -26,7 +26,7 @@ const countdownText = s => (s.anomalyType === 'orbit' ? `Impact in ${s.countdown
 function shortText(a) {
   if (a.event) {
     if (a.event.phase === 'running') return 'LIVE';
-    if (a.event.kind === 'kraken') return '';
+    if (a.event.kind === 'kraken' || a.event.kind === 'aliens') return '';
     return `${Math.floor(a.event.left / 60)}:${String(a.event.left % 60).padStart(2, '0')}`;
   }
   return a.sticky && a.sat ? `${a.sat.countdown}s` : '';

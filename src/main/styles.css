@@ -1126,6 +1126,13 @@ body:has(.repair-modal.show) .sudo.on {
   border-color: rgba(85, 182, 255, 0.35);
 }
 
+/* made-up story news during the alien arc (aliens.js), kept visibly apart from the real headlines */
+.wire-tag.unconfirmed {
+  color: #ffb347;
+  border-color: rgba(255, 179, 71, 0.5);
+  border-style: dashed;
+}
+
 .wire-src {
   color: #e8eaee;
 }
@@ -1343,6 +1350,23 @@ body:has(.repair-modal.show) .sudo.on {
 
 .science.glitch .science-badge {
   background: #b06ce0;
+}
+
+/* an alien wave does the same in the hacked red (aliens.js) */
+.science.glitch.alien .alert,
+.science.glitch.alien .science-stack::before,
+.science.glitch.alien .science-stack::after,
+.science.glitch.alien .alert-app,
+.science.glitch.alien .alert-title,
+.science.glitch.alien .alert-body,
+.science.glitch.alien .science-less,
+.science.glitch.alien .science-note {
+  border-color: rgba(255, 89, 100, 0.6);
+  color: #ff5964;
+}
+
+.science.glitch.alien .science-badge {
+  background: #ff5964;
 }
 
 /* ---- Phones (portrait) ----

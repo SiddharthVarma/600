@@ -12,9 +12,11 @@ import {
   renderFleetStatus,
   resetEvents,
   resolveEvent,
+  screenAttack,
   tickEvent,
 } from './events/core.js';
-import { kraken, krakenClick, krakenLive, resetCreature, triggerKraken } from './events/creature.js';
+import { alienClick, alienDebug, resetAliens, triggerEndgame } from './events/aliens.js';
+import { kraken, krakenClick, resetCreature, triggerKraken } from './events/creature.js';
 import { triggerDebris } from './events/debris.js';
 import { triggerFlare } from './events/flare.js';
 import { triggerGRB } from './events/grb.js';
@@ -25,6 +27,7 @@ import { closePanel, panel, renderCountdown, renderSat } from './panel.js';
 import { closeLaunch, earn, launchMessage, resetCredits } from './credits.js';
 import { resetGround, triggerGround } from './ground.js';
 import { closeScience, pushScience, resetScience, scheduleScience, scienceMessage } from './science.js';
+import { noteFault, progressReport } from './progress.js';
 import { state } from './state.js';
 import { touchScroll } from '../shared/touchscroll.js';
 import { UPLINK_STATIONS } from './stations.js';
@@ -70,6 +73,7 @@ document.getElementById('restartAll').onclick = () => {
   resetGround();
   resetEvents();
   resetCreature();
+  resetAliens();
   document.getElementById('gameOver').classList.remove('show');
   panel.classList.remove('open');
   updateNetwork();
@@ -78,13 +82,16 @@ updateNetwork();
 addEventListener('resize', resize);
 resize();
 requestAnimationFrame(draw);
-// The rings aren't clickable: tickets are the one way into a satellite's terminal. Only during the creature's attack
-// do clicks on the rings count (zapping tentacles, freeing satellites), and only then does the cursor say so.
+// The rings aren't clickable: tickets are the one way into a satellite's terminal. Only during an attack on the main
+// screen do clicks on the rings count (zapping tentacles, freeing satellites, intercepting alien missiles), and only
+// then does the cursor say so.
 canvas.addEventListener('click', e => {
-  const rect = canvas.getBoundingClientRect();
-  krakenClick(e.clientX - rect.left, e.clientY - rect.top);
+  const rect = canvas.getBoundingClientRect(),
+    x = e.clientX - rect.left,
+    y = e.clientY - rect.top;
+  if (!alienClick(x, y)) krakenClick(x, y);
 });
-setInterval(() => (canvas.style.cursor = krakenLive() ? 'crosshair' : 'default'), 250);
+setInterval(() => (canvas.style.cursor = screenAttack() ? 'crosshair' : 'default'), 250);
 document.getElementById('close').onclick = closePanel;
 term.addEventListener('click', e => {
   const f = e.target.closest('.term-file');
@@ -123,6 +130,7 @@ window.addEventListener('message', e => {
   }
   if (!state.selected) return;
   if (e.data?.type === 'repair-complete') {
+    noteFault(state.selected.anomalyType);
     const wasOrbit = state.selected.anomalyType === 'orbit';
     state.selected.anomaly = false;
     state.selected.anomalyType = null;
@@ -180,7 +188,7 @@ const firstEvent = (trigger, schedule, from, to) =>
   );
 firstEvent(pushScience, scheduleScience, 30, 50);
 setInterval(() => {
-  const ticking = krakenLive() ? [] : satellites.filter(s => s.anomaly && s.countdown > 0 && !s.frozen); // frozen: the intro's first fault waits for the player
+  const ticking = screenAttack() ? [] : satellites.filter(s => s.anomaly && s.countdown > 0 && !s.frozen); // frozen: the intro's first fault waits for the player
   ticking.forEach(s => {
     s.countdown--;
     if (s.countdown === 0) {
@@ -214,6 +222,9 @@ Object.assign(window, {
   triggerGRB,
   triggerKraken,
   triggerGround,
+  triggerEndgame, // the endgame backdoor: triggerEndgame() or triggerEndgame('wave1'); a test run saves nothing
+  progressReport, // what's still missing before the endgame comes on its own
+  alienDebug, // the arc's beat, missiles in flight, intercepts
   trySpawnAnomaly,
   pushAnomalyAlert,
   pushScience,
