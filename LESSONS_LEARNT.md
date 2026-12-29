@@ -4,21 +4,7 @@ Problems found while play-testing Six Hundred, what caused them, how they were f
 
 ---
 
-## 1. "It's still broken" after a fix: stale browser cache
-
-**Found while testing:** after the Missed Contact crosshair lag was fixed, the crosshair still lagged in the browser. Earlier, minigames had shown up blank for the same reason.
-
-**Root cause:** `react.html` loads the minigame code as `react-app.jsx?v=<date>`. The local dev server (`python3 -m http.server`) sends a `Last-Modified` header, and browsers cache files like that on their own. The `?v=` value hadn't changed for a month, so the browser kept running the old file.
-
-**Fix:** bump the `?v=` value in `react.html` on every change to `react-app.jsx` or `react-styles.css`.
-
-**Why it works:** a different query string is a different URL, and a different URL is a separate cache entry, so the browser has to fetch the new file. This is called cache busting.
-
-**Takeaway:** before debugging the code, confirm what the browser is actually running.
-
----
-
-## 2. A minigame took ~10 seconds to appear (or stayed blank)
+## 1. A minigame took ~10 seconds to appear (or stayed blank)
 
 **Found while testing:** after clicking `burn_plan.py` in the terminal, the minigame took about 10 seconds to show. Once, the star tracker window stayed blank.
 
@@ -28,27 +14,13 @@ Problems found while play-testing Six Hundred, what caused them, how they were f
 
 **Why it works:** the slow part (download and compile) overlaps with something the player is already watching. The handshake means no repair time ticks away while the game is hidden. Measured with a simulated 4-second CDN delay, 2 of the 4 seconds were hidden. On a normal connection the game appears 0.1 s after the window opens.
 
-**Follow-up:** the JSX is now compiled once at deploy time and React ships as its production build, so Babel's 3.1 MB download is gone entirely (see #14).
+**Follow-up:** the JSX is now compiled once at deploy time and React ships as its production build, so Babel's 3.1 MB download is gone entirely (see #5).
 
 **Takeaway:** hide unavoidable latency behind work the user is already watching, but never let hidden work spend the user's time. Measure before and after.
 
 ---
 
-## 3. Arrow keys did nothing in the Debris minigame
-
-**Found while testing:** Debris opened on its own, but ← → didn't move the ship.
-
-**Root cause:** the pop-up opens without the player clicking anything, so keyboard focus stays on the main page. Key presses go to the document that has focus, not to the iframe inside it.
-
-**Fix:** when the iframe finishes loading, the main page calls `frame.contentWindow.focus()`. The Solar Flare event does the same.
-
-**Why it works:** focus is per document. Handing focus to the iframe sends key events there.
-
-**Takeaway:** iframes don't receive keyboard input until they have focus, so a pop-up the user didn't click needs focus given to it in code.
-
----
-
-## 4. The flare timer pauses when you switch tabs
+## 2. The flare timer pauses when you switch tabs
 
 **Found while testing:** a solar flare was running in one tab. After a few minutes in another tab, the flare picked up exactly where it left off.
 
@@ -62,96 +34,7 @@ Problems found while play-testing Six Hundred, what caused them, how they were f
 
 ---
 
-## 5. A Missed Contact pass never ended
-
-**Found while testing:** in fast-forwarded test runs, some passes ran forever. The satellite never "set" below the horizon.
-
-**Root cause:** the satellite's position along the pass is computed with `atan`. On high passes where the real satellite trailed the prediction, the angle approaches the asymptote and never drops below the 10° elevation mask, so the "loss of signal" condition never fires.
-
-**Fix:** added a hard end: the pass is over at `t >= pass.D + 4` seconds, whatever the geometry.
-
-**Why it works:** the game no longer depends on a geometric condition that some inputs can never reach. Verified with 20 fast-forwarded passes: all ended, with no errors.
-
-**Takeaway:** every state machine needs a guaranteed exit. Test edge cases with a fast-forwarded clock rather than real-time play.
-
----
-
-## 6. The Hamming code puzzle could be brute-forced
-
-**Found while testing:** flipping bits left to right without thinking eventually fixed every register.
-
-**Root cause:** a wrong guess cost nothing, so trying every position was always a valid strategy.
-
-**Fix:** each wrong bit position costs a time penalty (5 s), charged once per position per satellite.
-
-**Why it works:** guessing now costs more than reading the checksum, so the intended skill wins. Charging only once per position avoids punishing someone for toggling the same bit back.
-
-**Takeaway:** if guessing is free, the puzzle is button-mashing, so put a cost on each distinct wrong attempt.
-
----
-
-## 7. Solar alignment felt unfair: instant failure, then too easy
-
-**Found while testing:**
-- The sun sometimes spawned on the far side of the satellite, so the game failed before you could read the instructions.
-- The array kept charging even when it was nowhere near the sun.
-
-**Root cause:** charging efficiency used `cos(angle)`, which stays positive out to wide angles, so the array charged far off the sun. The starting angle was unbounded, and the fail check started immediately.
-
-**Fix:**
-- Efficiency became `cos(angle)^5`, which moves the charge/drain break-even point from about 63° to about 31.5°.
-- The starting sun offset is limited to 20–40°.
-- Failure is only possible after a 12-second grace period.
-
-**Why it works:** the curve matches what looks right on screen, and the player always gets time to read before anything can go wrong.
-
-**Takeaway:** tune physics to what feels fair, and give the player time to understand a situation before it can fail them.
-
----
-
-## 8. Clicking an older alert didn't show the crosshair
-
-**Found while testing:** clicking the newest SCID-UI alert highlighted its satellite, but clicking an older one did nothing.
-
-**Root cause:** the highlight had a rule to switch itself off when its satellite was the one open in the side panel. That rule was meant for "you clicked the satellite, so hide the highlight", but it also fired when you clicked the alert for an already-open satellite, so the highlight vanished the instant it appeared.
-
-**Fix:** the highlight now clears only on an explicit event: clicking a satellite on the rings, or the satellite being lost.
-
-**Why it works:** the highlight's lifetime is tied to user actions, not inferred from other state.
-
-**Takeaway:** implicit "if X then hide Y" rules collide with each other, so derive UI state from explicit events.
-
----
-
-## 9. Dismissing an alert lost track of the problem
-
-**Found while testing:** after closing an alert with ×, there were two red satellites and no way to tell what was wrong with either.
-
-**Root cause:** dismissing the notification removed the only on-screen record of the problem.
-
-**Fix:** problem alerts have no ×. They leave only when the satellite is fixed or lost. "Recovered" and "signal lost" alerts can still be dismissed, and fade on their own.
-
-**Why it works:** the alert's lifetime matches the problem's lifetime.
-
-**Takeaway:** dismissing a notification shouldn't dismiss the underlying problem.
-
----
-
-## 10. The flare spectrum contradicted its own instructions
-
-**Found while testing:** the instructions said "keep the noise under the yellow line", but the line inside your signal's strip always poked above it, even when the link was fine.
-
-**Root cause:** the spectrum drew your own signal's peak along with the noise, so the strip always looked "over the limit". Your signal also looked identical to other operators' signals.
-
-**Fix:** the spectrum now plots only noise. Your signal is shown as the shaded strip instead of as a peak.
-
-**Why it works:** the chart now shows exactly the quantity being compared to the threshold.
-
-**Takeaway:** a threshold line only makes sense if the plotted value is the thing being compared to it.
-
----
-
-## 11. Power Bus got stuck, and CLEAR SELECTION did nothing
+## 3. Power Bus got stuck, and CLEAR SELECTION did nothing
 
 **Found while testing:** Load 1 was committed with 3V + 10V. The two buses left (7V and 12V) couldn't power Load 2 or Load 3 in any combination, and CLEAR SELECTION didn't undo anything.
 
@@ -169,13 +52,13 @@ Problems found while play-testing Six Hundred, what caused them, how they were f
 
 ---
 
-## 12. No way back out of an event minigame
+## 4. No way back out of an event minigame
 
 **Found while testing:** once a solar flare's minigame opened, there was no way to back out of it and return later.
 
 **Root cause:** event windows were built as one-way trips: open the minigame, wait for its result. The event only had two states, "waiting" and "running", and nothing could move it from running back to waiting.
 
-**Fix:** event windows got a × that **aborts** the attempt. The event goes back to waiting, its countdown resumes, the CRITICAL ticket shows the countdown again, and clicking it allows a fresh try. The terminal prints "procedure aborted", for satellite repairs too. Event minigames also now load hidden behind the emergency log, using the same load → reveal → start handshake as satellite repairs (#2), so they appear instantly.
+**Fix:** event windows got a × that **aborts** the attempt. The event goes back to waiting, its countdown resumes, the CRITICAL ticket shows the countdown again, and clicking it allows a fresh try. The terminal prints "procedure aborted", for satellite repairs too. Event minigames also now load hidden behind the emergency log, using the same load → reveal → start handshake as satellite repairs (#1), so they appear instantly.
 
 **Why it works:** "abort" is now an explicit transition back to the earlier state, so leaving a window can't strand the event. Sharing one launcher between satellite repairs and events means both get the same loading behaviour and the same exit.
 
@@ -183,27 +66,13 @@ Problems found while play-testing Six Hundred, what caused them, how they were f
 
 ---
 
-## 13. A new emergency opened on the previous emergency's terminal
-
-**Found while testing:** clicking the NORAD debris ticket showed the terminal with no scripts to click. It was still showing the log from the gamma-ray burst handled earlier.
-
-**Root cause:** the terminal started a fresh session only when it switched from a satellite to the ops computer. Going from one emergency to another counted as "already on the ops computer", so the old session stayed, and its file list had scrolled out of view above the long log.
-
-**Fix:** the terminal remembers which emergency its session belongs to. A different emergency gets a fresh session. The same emergency (after an abort) keeps its history but lists the scripts again, so they're always on screen.
-
-**Why it works:** the session is tied to the thing it's for (this event), not just the kind of thing (any event).
-
-**Takeaway:** when caching or reusing state, key it on the specific item it belongs to, not on a category it shares with other items.
-
----
-
-## 14. Splitting two 1,200-line files into modules, with a build step
+## 5. Splitting two 1,200-line files into modules, with a build step
 
 **The starting point:** the whole game lived in two files.
 - `index.html` held about 1,200 lines: the page, all the CSS, and the main script with dozens of one-line functions and ~20 shared variables.
 - `react-app.jsx` held all 13 minigames.
 
-That worked, but every change touched a giant file. A single typo stopped everything: a misplaced `//` comment broke the main script twice in one week. On top of that, every minigame compiled itself in the browser with Babel downloaded from a CDN (#2), and cache busting meant bumping `?v=` by hand (#1).
+That worked, but every change touched a giant file. A single typo stopped everything: a misplaced `//` comment broke the main script twice in one week. On top of that, every minigame compiled itself in the browser with Babel downloaded from a CDN (#1), and cache busting meant bumping `?v=` by hand.
 
 **What was done:**
 - **Vite** builds the site. Cloudflare Pages runs `npm run build` on every push and serves the `dist/` folder.
@@ -233,7 +102,7 @@ That worked, but every change touched a giant file. A single typo stopped everyt
 
 ---
 
-## 15. Making it work on phones without changing the laptop at all
+## 6. Making it work on phones without changing the laptop at all
 
 **The goal:** fix the phone layout, which had alerts covering the screen, 18px tap targets and an unreadable title, with a hard rule that the laptop experience must not change by a single pixel.
 
@@ -245,22 +114,13 @@ That worked, but every change touched a giant file. A single typo stopped everyt
 **How it was proven:**
 - 57 laptop screenshots (4 window sizes, all 11 minigames) were taken from the old and new production builds and compared pixel by pixel. They were identical.
 - The 51-check behaviour test was also run against both builds.
-- To make screenshots comparable at all (see #17), randomness was seeded, the clock was paused and stepped by hand, and CSS animations were turned off.
+- To make screenshots comparable at all (see #7), randomness was seeded, the clock was paused and stepped by hand, and CSS animations were turned off.
 
 **Takeaway:** responsive design is about capabilities, not just screen width. And "I didn't break desktop" is a claim you can prove with deterministic before/after screenshot diffs.
 
 ---
 
-## 16. Two iPhone Safari gotchas
-
-- **Auto-zoom on text boxes:** iOS Safari zooms the whole page when you tap an input whose font is smaller than 16px. The CPU Overload command box was 12px. **Fix:** 16px on phones only.
-- **`100vh` isn't the visible height:** on iOS Safari, `vh` includes the area behind the browser toolbars, so a window sized to 97vh can sit partly under the toolbar. **Fix:** dynamic viewport units (`97dvh`), with the `vh` line kept as a fallback for older browsers. That wasn't enough: the window was still *centred* in a fixed box that included the toolbar area, so on the phone its bottom stayed out of sight. **Final fix:** on phones the minigame window is pinned to the top and fills exactly the visible screen.
-
-**Takeaway:** mobile Safari has its own rules. Testing in a desktop browser's phone emulator won't show either problem, so check on a real device.
-
----
-
-## 17. Making automated tests trustworthy (flaky tests)
+## 7. Making automated tests trustworthy (flaky tests)
 
 **Found while testing:** comparisons between two builds kept showing "differences" that weren't real.
 
@@ -282,7 +142,7 @@ That worked, but every change touched a giant file. A single typo stopped everyt
 
 ---
 
-## 18. Security check: secrets, cost exposure, and what was public
+## 8. Security check: secrets, cost exposure, and what was public
 
 **The check:**
 - Scanned every file **and the full git history** for API keys, tokens, passwords and private keys. Found none.
@@ -291,7 +151,7 @@ That worked, but every change touched a giant file. A single typo stopped everyt
 - CI has a $0 spending limit by default.
 - `npm audit` on shipped dependencies: 0 vulnerabilities.
 
-**What was actually exposed:** before the Vite build (#14), Cloudflare published the **whole repository folder**, so the README, this file, `scripts/` and the CI config were all publicly downloadable from the site. Nothing secret, but more than intended. With a build step, only the built `dist/` folder is deployed.
+**What was actually exposed:** before the Vite build (#5), Cloudflare published the **whole repository folder**, so the README, this file, `scripts/` and the CI config were all publicly downloadable from the site. Nothing secret, but more than intended. With a build step, only the built `dist/` folder is deployed.
 
 **Minor, not fixed:** the game accepts `postMessage` results from any window. Someone embedding the site could fake a win, but only in their own browser, since there's no server or shared state.
 
@@ -299,7 +159,7 @@ That worked, but every change touched a giant file. A single typo stopped everyt
 
 ---
 
-## 19. A bug I couldn't reproduce: the side panel wouldn't scroll on an iPhone
+## 9. A bug I couldn't reproduce: the side panel wouldn't scroll on an iPhone
 
 **Found while testing:** on a real iPhone (Safari), the satellite side panel wouldn't scroll, so the terminal at its bottom was unreachable. Every test on the Mac passed, including Chrome's phone emulation and WebKit (Safari's engine) run headless.
 
@@ -323,13 +183,13 @@ So the browser received the swipe, nothing blocked it, the panel could scroll, a
 - A flick keeps gliding, with friction.
 - A touch that moves less than 6px still counts as a tap, so buttons and terminal files keep working.
 
-Laptops never run this code, and the pixel audit (#15) confirmed they're unchanged. The same scroller (now in `src/shared/`) also scrolls the minigame windows on phones. It leaves alone any drag that starts on a game board, so dragging the antenna or the solar array still plays the game.
+Laptops never run this code, and the pixel audit (#6) confirmed they're unchanged. The same scroller (now in `src/shared/`) also scrolls the minigame windows on phones. It leaves alone any drag that starts on a game board, so dragging the antenna or the solar array still plays the game.
 
 **Takeaway:** when a bug only appears on one device, stop guessing after the first miss and **instrument the real device**. Then reduce it by elimination: what works, what doesn't, one variable at a time. If the root cause is in the platform, build a narrow, well-scoped workaround around what you've *proven* works.
 
 ---
 
-## 20. Practice: how every change is tested (regression suite, pixel audit, feature checks)
+## 10. Practice: how every change is tested (regression suite, pixel audit, feature checks)
 
 The game has no unit tests. It's a canvas, iframes and timers, and most bugs live in how those interact. So changes are tested from the outside, the way a player uses the game, with Playwright scripts that drive a real headless browser.
 
@@ -346,7 +206,7 @@ The game has no unit tests. It's a canvas, iframes and timers, and most bugs liv
 - **Randomness is seeded,** so both builds roll the same faults, satellites and requests. Values that still vary by timing (seconds left on a countdown, which satellite) are reduced to what matters before comparing.
 - **It's proven to catch real changes:** run against the commit before the rings stopped being clickable, it flagged exactly that one line and nothing else.
 
-**2. Pixel audit (`pixel_audit.py`, 57 screenshots).** The main screen at 4 window sizes and every minigame at 3, from old and new builds, compared pixel by pixel. It made "the laptop didn't change at all" (#15) provable instead of a feeling. To be repeatable it seeds randomness, pauses the clock, and turns off animations (#17).
+**2. Pixel audit (`pixel_audit.py`, 57 screenshots).** The main screen at 4 window sizes and every minigame at 3, from old and new builds, compared pixel by pixel. It made "the laptop didn't change at all" (#6) provable instead of a feeling. To be repeatable it seeds randomness, pauses the clock, and turns off animations (#7).
 
 **3. Feature checks, when old vs new is *supposed* to differ.** Comparing against the old build can't test something new, like the pixel-art sun. So a new feature gets its own checks of the behaviour that matters: the sun is absent before a flare, *creeps* in (its edge measured moving 20 → 60 → 84 → 100 px, never jumping), erupts toward the Earth, survives an abort, creeps out after a win or a loss, and never appears for other events.
 
@@ -358,7 +218,7 @@ The game has no unit tests. It's a canvas, iframes and timers, and most bugs liv
 
 ---
 
-## 21. Practice: procedurally generated scenes (seeded noise, dithering, spaced placement)
+## 11. Practice: procedurally generated scenes (seeded noise, dithering, spaced placement)
 
 Every science request draws a fresh scene: penguin colonies on sea ice, whales, wildfires, flamingo lakes, airbases, oil spills, dark fishing fleets, a supernova field, an exoplanet's light curve. The pixel-art sun during a solar flare uses the same techniques. None of it uses a library. It's about 20 lines of maths, hand-written, plus a renderer per scene.
 
@@ -366,7 +226,7 @@ Every science request draws a fresh scene: penguin colonies on sea ice, whales, 
 > Seeded value noise summed over several octaves (fractal Brownian motion) for the terrain, quantised into a small fixed palette with ordered (Bayer) dithering for the pixel-art look, and rejection sampling with a minimum distance (a cheap version of Poisson-disc sampling) to place things. I chose those because they're deterministic (the same seed gives the same scene, so tests reproduce), dependency-free, fast enough at low resolution to run every frame, and the spacing guarantees a fair puzzle: targets never overlap decoys.
 
 **The pieces, and why each one:**
-- **A seeded random number generator (mulberry32).** A 32-bit generator in a few lines: each call scrambles a counter with multiplies and shifts. `Math.random()` can't be seeded, and a seed means a scene can be regenerated exactly. That made the screenshot and test runs repeatable (#17).
+- **A seeded random number generator (mulberry32).** A 32-bit generator in a few lines: each call scrambles a counter with multiplies and shifts. `Math.random()` can't be seeded, and a seed means a scene can be regenerated exactly. That made the screenshot and test runs repeatable (#7).
 - **Value noise.** A hash gives a pseudo-random value at every integer grid point. The classic shader hash, `fract(sin(x·127.1 + y·311.7) · 43758.5453)`, is used here. Between grid points the value is blended with a smoothstep curve, 3t² − 2t³, so there are no visible creases.
   - **Why value noise rather than Perlin or simplex:** Perlin (gradient) noise is smoother and has fewer grid artefacts, and simplex scales better to 3D and beyond. At 240×150 pixel art the difference is invisible, and value noise is about 15 lines.
 - **Fractal Brownian motion (fBm).** Several layers ("octaves") of noise are summed, each at double the frequency and half the amplitude. Large shapes get small detail on top, the way coastlines, clouds and terrain look in nature.
@@ -399,14 +259,14 @@ Every science request draws a fresh scene: penguin colonies on sea ice, whales, 
 
 ---
 
-## 22. Practice: bots that prove every minigame can be finished
+## 12. Practice: bots that prove every minigame can be finished
 
 A minigame that looks right but can't be completed is the worst kind of bug. Players just think they're bad at it. So new games were checked by **bots that play them through the screen, like a person**: they read pixels and move the mouse, with no access to the game's internals.
 
 - **Exoplanet:** the bot reads the light-curve chart's pixels, finds columns sitting well below the median brightness (a dip), and taps there. It finished on both runs, and the derived numbers checked out against Kepler's law (e.g. a 2.01-day period and 0.029 AU orbit imply a 0.8 solar-mass star, the K-type host it had picked).
 - **Interstellar:** the bot finds the object by its colour, moves the mouse onto it each frame, and waits for the data bar to reach 100%.
 - **Surveys:** a bot marks, downlinks and reads the result line. Play-testing on a 13" laptop showed the survey window cut off at the bottom; measuring the layout at four window sizes confirmed it: the DOWNLINK button sat below the bottom of the window. The view now sizes itself to the window's height, and the same measurement confirmed the fix at every size.
-- **SUDO's walkthrough:** a bot plays the whole tutorial as a newcomer (#23) and found two real bugs: a crash before the first line appeared, and a way for the walkthrough to hang.
+- **SUDO's walkthrough:** a bot plays the whole tutorial as a newcomer (#13) and found two real bugs: a crash before the first line appeared, and a way for the walkthrough to hang.
 
 **When a bot failed, the bot was usually wrong first:**
 - the interstellar bot chased the red reticle and the yellow light curve, because they matched its colour test;
@@ -418,7 +278,7 @@ Each was fixed in the bot, never in the game, and confirmed by running the game 
 
 ---
 
-## 23. Practice: SUDO's walkthrough as a step machine that watches the game
+## 13. Practice: SUDO's walkthrough as a step machine that watches the game
 
 SUDO, the sarcastic onboard computer, walks a first-time player through their first fault, their first science request and a goodbye. It's built as a small state machine.
 
@@ -433,7 +293,7 @@ SUDO, the sarcastic onboard computer, walks a first-time player through their fi
 
 **Takeaway:** for a tutorial over an existing app, observe state rather than threading hooks through every module, and when you observe by sampling, make transitions depend on states that persist, not on moments you might sample past.
 
-## 24. The satellite you sometimes couldn't grab: pointer maths in a letterboxed SVG
+## 14. The satellite you sometimes couldn't grab: pointer maths in a letterboxed SVG
 
 **Symptom:** in the orbital burn repair, pressing right on the satellite sometimes said "GRAB THE SATELLITE TO BEGIN". It depended on where the satellite started.
 
@@ -444,7 +304,7 @@ SUDO, the sarcastic onboard computer, walks a first-time player through their fi
 
 **Takeaway:** don't hand-roll coordinate conversion for SVG or canvas; ask the browser. When a bug is "sometimes", look for an error that scales with position, and when fixing it, search for the same pattern elsewhere.
 
-## 25. Practice: a live news feed with no server of our own (the NEWS ticker)
+## 15. Practice: a live news feed with no server of our own (the NEWS ticker)
 
 The ticker along the bottom (first called WIRE) shows real space headlines (LATEST), upcoming launches (COMING UP), the day's closing prices of 21 space stocks, SpaceX among them (MARKETS), and SHAREHOLDERS comments driven by how many satellites and ground stations are up. None of it needs a server we run, patch or pay for. Each piece runs on somebody's free tier, only when it's needed.
 
@@ -484,7 +344,7 @@ Headlines come from the Spaceflight News API, which only collects space outlets 
 
 **Takeaway:** for small live data on a static site, "no server" usually means scheduled jobs (GitHub Actions) plus an edge function (Cloudflare) plus caching. Check what each provider allows from *where* the request comes from (shared cloud addresses get rate-limited), cache only successes, and make every source optional so one failure never blanks the feature.
 
-## 26. The game froze on phones as the news ticker switched on
+## 16. The game froze on phones as the news ticker switched on
 
 **Symptom:** on a phone, the whole page hung a moment after SUDO handed over, just when the ticker would appear. Desktop was fine.
 
@@ -498,12 +358,10 @@ Headlines come from the Spaceflight News API, which only collects space outlets 
 
 ## Checked and fine
 
-- **Events can no longer freeze the game:** this used to be a known issue (an event window that failed to load had no way out). Every event window now has a × that aborts back to the ticket (#12), and a ticket that runs out resolves the event, so an event always ends.
 - **Case-sensitive asset paths:** macOS ignores upper/lower case in file names, but Cloudflare's Linux servers don't. Every asset reference was checked against the exact file name on disk, and all of them are committed to git.
-- **Babel 8:** before the build step, `react.html` loaded an unpinned Babel from a CDN, so a future major release would have loaded automatically. Babel 8 was tested against all the minigames and they compiled fine. Since #14 there is no Babel or CDN at runtime, and React's version is pinned in `package.json`.
 
 ## Known issues, not fixed yet
 
-- **Debris can be won by switching tabs,** because it uses wall-clock time (see #4).
-- **The ticker's prices and launches can go stale after 60 days without repository activity,** when GitHub switches the scheduled jobs off, possibly without warning (see #25). Re-enable them on the Actions tab.
+- **Debris can be won by switching tabs,** because it uses wall-clock time (see #2).
+- **The ticker's prices and launches can go stale after 60 days without repository activity,** when GitHub switches the scheduled jobs off, possibly without warning (see #15). Re-enable them on the Actions tab.
 - **Thermal and Power don't fit the repair window on small laptop screens,** so EXECUTE can be out of reach.
