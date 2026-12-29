@@ -5,7 +5,6 @@ import { releaseHeldEvent, windowsBlocked } from './events/core.js';
 import { krakenLive } from './events/creature.js';
 import { spectraSeen, state, teaseSeen } from './state.js';
 import { fadeCloseModal, launcher, preload, reveal } from './launcher.js';
-import { fresh } from './fresh.js';
 import { noisy } from './noise.js';
 import { touchScroll } from '../shared/touchscroll.js';
 
@@ -169,8 +168,8 @@ let waiting = [],
   expanded = false,
   opened = null,
   note = null,
-  noteTimer = 0;
-const asked = fresh(Object.keys(REQUESTS).length);
+  noteTimer = 0,
+  lastAsked = null; // the kind of the last request offered, so the next is a different one
 
 const hostSat = () => {
   const up = satellites.filter(s => !s.lost);
@@ -188,11 +187,13 @@ export function pushScience(kind, force = false) {
   else if (!REQUESTS[kind] && free.includes('atmosphere')) kind = 'atmosphere';
   // between the first strange atmosphere and the second, the transit search leads, to find a planet to study
   else if (!REQUESTS[kind] && state.teaseDue && spectraSeen() === 1 && free.includes('exoplanet')) kind = 'exoplanet';
-  // otherwise the longer a kind's been away the likelier it is (fresh.js)
-  kind = REQUESTS[kind] ? kind : asked.pick(free);
+  // otherwise any kind, evenly, except the one just offered (unless it's the only one left)
+  const fresh = free.filter(k => k !== lastAsked),
+    from = fresh.length ? fresh : free;
+  kind = REQUESTS[kind] ? kind : from[Math.floor(Math.random() * from.length)];
   if (!kind || waiting.length >= MAX_WAITING || waiting.some(r => r.kind === kind)) return;
   if (kind === 'atmosphere' && !planet) return;
-  asked.saw(kind);
+  lastAsked = kind;
   const r = { kind, ...REQUESTS[kind], sat: hostSat(), planet: kind === 'atmosphere' ? planet : null, waited: 0, said: 0 };
   waiting.push(r);
   if (kind === 'galaxies' && !teaseSeen()) {
