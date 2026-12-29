@@ -188,10 +188,8 @@ export function pushScience(kind, force = false) {
   else if (!REQUESTS[kind] && free.includes('atmosphere')) kind = 'atmosphere';
   // between the first strange atmosphere and the second, the transit search leads, to find a planet to study
   else if (!REQUESTS[kind] && state.teaseDue && spectraSeen() === 1 && free.includes('exoplanet')) kind = 'exoplanet';
-  // otherwise the longer a kind's been away the likelier it is (fresh.js), and likelier still if it's a change of scene:
-  // the Earth after space, space after the Earth
-  const side = REQUESTS[asked.latest]?.to;
-  kind = REQUESTS[kind] ? kind : asked.pick(free, k => (REQUESTS[k].to === side ? 1 : 2));
+  // otherwise the longer a kind's been away the likelier it is (fresh.js)
+  kind = REQUESTS[kind] ? kind : asked.pick(free);
   if (!kind || waiting.length >= MAX_WAITING || waiting.some(r => r.kind === kind)) return;
   if (kind === 'atmosphere' && !planet) return;
   asked.saw(kind);
