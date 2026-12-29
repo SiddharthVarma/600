@@ -13,7 +13,7 @@ import { BH, BW, rng } from './scenes.js';
 // Band centres are real; the wavelength axis is log-scaled, 0.4-12 um (visible light to JWST's mid-infrared).
 // The first two spectra in a browser are special: the first has an extra band at 11.8 um, CFC-11 (Freon), which
 // nothing natural makes; the second, one sharp line at 450 nm (blue, clear of sodium's 589) that no known element
-// absorbs. Both foreshadow the UFOs.
+// absorbs. Both foreshadow the UFOs. After those, one spectrum in ODD_AGAIN has one of the two again.
 const W = BW * 4,
   H = BH * 4;
 const SPEC = { L0: Math.log(0.4), L1: Math.log(12), bins: 64, sigma1: 380, maxN: 20 },
@@ -53,7 +53,8 @@ const SPEC = { L0: Math.log(0.4), L1: Math.log(12), bins: 64, sigma1: 380, maxN:
   },
   // what the red question mark says when it's clicked
   ODD_NOTE = { element: 'No match in the NIST atomic line database' },
-  SPEC_SEEN = 'sixhundred.spectraSeen'; // how many special spectra this browser has found (0, 1 or 2)
+  SPEC_SEEN = 'sixhundred.spectraSeen', // how many special spectra this browser has found (0, 1 or 2)
+  ODD_AGAIN = 3;
 const PARAMS = new URLSearchParams(location.search);
 function specialsSeen() {
   try {
@@ -66,7 +67,9 @@ function specialsSeen() {
 function pickSpecial() {
   const forced = PARAMS.get('special');
   if (forced) return ODD[forced] ? forced : null;
-  return ['freon', 'element'][specialsSeen()] || null;
+  const first = ['freon', 'element'][specialsSeen()];
+  if (first) return first;
+  return Math.random() < 1 / ODD_AGAIN ? (Math.random() < 0.5 ? 'freon' : 'element') : null;
 }
 // the planet being followed up, as the transit search found it (?planet=, ?depth=, ?teq= its temperature in K);
 // opened on its own, a stand-in
@@ -296,7 +299,7 @@ export function Atmosphere() {
           // one more of the strange ones found (not when forced for testing)
           if (special && !PARAMS.get('special'))
             try {
-              localStorage.setItem(SPEC_SEEN, String(specialsSeen() + 1));
+              localStorage.setItem(SPEC_SEEN, String(Math.min(2, specialsSeen() + 1)));
             } catch {
               // no storage: it'll turn up again next time
             }

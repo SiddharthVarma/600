@@ -50,8 +50,10 @@ function makeSystem(seed) {
     noise: rng(seed + 7),
   };
 }
-// how far into a transit time t is (0 outside one), with a short ingress and egress and a limb-darkened floor
+// how far into a transit time t is (0 outside one), with a short ingress and egress and a limb-darkened floor. None
+// before the first (t0): a dip one orbit earlier would show near the start but could never be marked.
 function transitDip(sys, t) {
+  if (epochOf(sys, t) < 0) return 0;
   const ph = ((((t - sys.t0) % sys.P) + sys.P * 1.5) % sys.P) - sys.P / 2,
     x = Math.abs(ph),
     half = sys.dur / 2,

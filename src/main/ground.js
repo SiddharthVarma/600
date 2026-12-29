@@ -102,7 +102,9 @@ export function triggerGround() {
   drop.prepend(el);
   render();
 }
-const priceFix = i => (i.el.querySelector('.g-fix').innerHTML = `${i.inc[3].toUpperCase()} · ${price(i)} ${COIN}`);
+// the price and its coin stay together if a long fix wraps
+const priceFix = i =>
+  (i.el.querySelector('.g-fix').innerHTML = `${i.inc[3].toUpperCase()} <span class="g-cost">· ${price(i)} ${COIN}</span>`);
 function fix(issue) {
   if (balance() < price(issue)) return;
   spend(price(issue));

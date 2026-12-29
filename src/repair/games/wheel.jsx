@@ -89,21 +89,27 @@ export function ReactionWheel() {
     const a = (deg * Math.PI) / 180;
     return [CX + Math.cos(a) * r, CY - Math.sin(a) * r];
   };
+  // a shaft out from the hub ending in a broad, sharp head, its tip at length
+  const HEAD = 13,
+    BARB = 7.5;
   const arrow = (angleDeg, length, color) => {
     if (length < 4) return null;
-    const [x2, y2] = polar(angleDeg, length);
-    const [h1x, h1y] = polar(angleDeg + 150, 10),
-      [h2x, h2y] = polar(angleDeg - 150, 10);
+    const [tx, ty] = polar(angleDeg, length),
+      [bx, by] = polar(angleDeg, length - HEAD),
+      [sx, sy] = polar(angleDeg + 90, BARB),
+      ox = sx - CX,
+      oy = sy - CY;
     return (
       <g>
-        <line x1={CX} y1={CY} x2={x2} y2={y2} stroke={color} strokeWidth="4" strokeLinecap="round" />
-        <polygon points={`${x2},${y2} ${x2 + h1x - CX},${y2 + h1y - CY} ${x2 + h2x - CX},${y2 + h2y - CY}`} fill={color} />
+        <line x1={CX} y1={CY} x2={bx} y2={by} stroke={color} strokeWidth="4" />
+        <polygon points={`${tx},${ty} ${bx + ox},${by + oy} ${bx - ox},${by - oy}`} fill={color} />
       </g>
     );
   };
   const driftAngle = (setup.targetAngle + 180) % 360;
 
-  // each arrow says what it is, beside the middle of its shaft: well inside the ring, clear of the wheels and their labels
+  // the drift arrow says what it is, beside the middle of its shaft: well inside the ring, clear of the wheels and their
+  // labels
   const resLen = Math.min(56, 22 + resMag * 38);
   const tag = (angleDeg, length, text, color) => {
     const [mx, my] = polar(angleDeg, length * 0.55),
@@ -129,7 +135,6 @@ export function ReactionWheel() {
           {arrow(driftAngle, 72, '#ff5964')}
           {tag(driftAngle, 72, 'DRIFT', '#ff5964')}
           {resMag > 0.05 && arrow(resAngle, resLen, closeEnough ? '#c9ff4d' : '#ffd166')}
-          {resMag > 0.05 && tag(resAngle, resLen, 'YOUR CORRECTION', closeEnough ? '#c9ff4d' : '#ffd166')}
           <circle cx={CX} cy={CY} r="16" fill="#141d1a" stroke="#5c6b64" strokeWidth="3" />
           {WHEEL_ANGLES.map((ang, i) => {
             const failed = i === setup.failedIdx,
@@ -163,7 +168,7 @@ export function ReactionWheel() {
           })}
           {closeEnough && (
             <text x="150" y="292" textAnchor="middle" fontSize="9" fill="#c9ff4d">
-              CORRECTION ALIGNED · READY TO FIRE
+              CORRECTION ALIGNED · READY TO SPIN
             </text>
           )}
         </svg>

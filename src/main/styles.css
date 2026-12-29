@@ -327,9 +327,7 @@ canvas {
 }
 
 .g-fix {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: inline-block;
   padding: 6px 10px;
   border: 1px solid var(--ground);
   border-radius: 4px;
@@ -339,6 +337,10 @@ canvas {
   letter-spacing: 0.08em;
   text-align: left;
   cursor: pointer;
+}
+
+.g-cost {
+  white-space: nowrap;
 }
 
 .g-fix:hover:not(:disabled) {
