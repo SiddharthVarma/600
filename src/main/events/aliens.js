@@ -474,7 +474,10 @@ const BEATS = {
     });
     const ev = activeEvent;
     storyNews('UNCONFIRMED', 'unconfirmed', 'Satellites seen blinking out of sync over three continents.');
-    await storySay(`They're using the door that video left in me. ${flagged.size} of our satellites just got a self-destruct order.`, 4500);
+    await storySay(
+      `That video left a backdoor in me. They're using it to send a self-destruct order to ${flagged.size} of our satellites.`,
+      4500,
+    );
     if (!live()) return;
     const how = await counterHack(flagged.size);
     beam = false;
@@ -498,7 +501,10 @@ const BEATS = {
   async break2() {
     await wait(9000);
     storyNews('UNCONFIRMED', 'unconfirmed', 'Leaked schematic shows vents straight to the core. Engineers call it "a choice".');
-    storySay("Four weak points. Vents straight to its core. Missiles won't reach them. We'll have to fly satellites in.", 9000);
+    storySay(
+      "Four weak points, vents straight to its core. We don't have missiles that can reach them. We'll have to fly our satellites in.",
+      9000,
+    );
     await wait(40000);
     storyNews('MILITARY COMMS', 'military', 'Pick four birds you can live without.');
     await wait(50000);

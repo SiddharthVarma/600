@@ -1879,17 +1879,19 @@ body:has(.repair-modal.show) .sudo.on {
 /* the side: the key table, then their files coming down */
 .ch-keys {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
   margin-bottom: 16px;
 }
 
+/* a key piece: their symbol over our digit */
 .ch-key {
-  height: 40px;
+  height: 52px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 4px;
   border: 1px dashed #3a2a30;
   border-radius: 5px;
   color: #5c4a50;

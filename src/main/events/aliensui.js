@@ -165,7 +165,9 @@ const HACK_TIME = 75, // seconds on their countdown
   WRONG_CODE = 8, // seconds a wrong code knocks off it
   DUMP_ROWS = 46,
   DUMP_ROW = 24, // px
-  DUMP_SPEED = 34; // px per second
+  DUMP_SPEED = 34, // px per second
+  KEY = 10, // key pieces in the dump: their symbol for every digit, 0–9
+  GOT = ['Got it.', 'Another one.', 'Good. More.', 'Saved.', "Keep going, there's more in there."]; // SUDO, as pieces come in
 function glyph(seed) {
   let s = seed;
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647,
@@ -188,7 +190,6 @@ function symbol(d) {
   im.src = SYMBOLS[d];
   return im;
 }
-const pick = a => a[Math.floor(Math.random() * a.length)];
 export function counterHack(armed) {
   return new Promise(resolve => {
     const box = el(
@@ -197,19 +198,18 @@ export function counterHack(armed) {
         '<span class="ch-clock"></span></div><div class="ch-time"><i></i></div><div class="ch-cols"><div>' +
         '<div class="ch-lbl"><span class="ch-main">THEIR MEMORY · DUMPING</span></div><div class="ch-dump"><div class="ch-col"></div></div>' +
         '<div class="ch-login"><div class="ch-t">ADMIN LOGIN · PASSWORD</div><div class="ch-pw"></div><div class="ch-pad"></div></div></div>' +
-        '<div><div class="ch-lbl"><span>THEIR CIPHER KEY</span><span class="ch-keyn">0/6</span></div><div class="ch-keys"></div>' +
+        `<div><div class="ch-lbl"><span>THEIR CIPHER KEY</span><span class="ch-keyn">0/${KEY}</span></div><div class="ch-keys"></div>` +
         '<div class="ch-lbl"><span>THEIR FILES</span><span class="ch-pct">LOCKED</span></div><canvas width="280" height="220"></canvas>' +
         '</div></div><div class="ch-sudo"><b>SUDO</b><span class="ch-say"></span></div>',
     );
     const q = s => box.querySelector(s),
       canvas = q('canvas');
     requestAnimationFrame(() => box.classList.add('show'));
-    // the password: 4 digits; the key pieces in the dump are those 4 and 2 others, at random rows among the junk
-    const digits = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
-      pass = digits.slice(0, 4),
-      pieces = shuffle(digits.slice(0, 6)),
+    // the password: 4 different digits; the key pieces in the dump are all 10, at random rows among the junk
+    const pass = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4),
+      pieces = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
       pieceRows = shuffle(Array.from({ length: DUMP_ROWS - 14 }, (_, i) => i + 9))
-        .slice(0, 6)
+        .slice(0, KEY)
         .sort((a, b) => a - b),
       found = [];
     let deadline = performance.now() + HACK_TIME * 1000,
@@ -219,7 +219,8 @@ export function counterHack(armed) {
       last = null,
       raf = 0,
       entry = [],
-      sayGen = 0;
+      sayGen = 0,
+      lastGot = null;
     // SUDO's lines, typed into the strip
     const say = async text => {
       const my = ++sayGen;
@@ -231,15 +232,15 @@ export function counterHack(armed) {
     };
     const drawKeys = () => {
       q('.ch-keys').replaceChildren(
-        ...Array.from({ length: 6 }, (_, i) => {
+        ...Array.from({ length: KEY }, (_, i) => {
           const k = document.createElement('div');
           k.className = 'ch-key' + (found[i] != null ? ' got' : '');
-          if (found[i] != null) k.append(symbol(found[i]), ` = ${found[i]}`);
+          if (found[i] != null) k.append(symbol(found[i]), `${found[i]}`);
           else k.textContent = '?';
           return k;
         }),
       );
-      q('.ch-keyn').textContent = `${found.length}/6`;
+      q('.ch-keyn').textContent = `${found.length}/${KEY}`;
     };
     // half 1: the dump, a column of rows that scrolls up through the box
     for (let i = 0; i < DUMP_ROWS; i++) {
@@ -264,8 +265,12 @@ export function counterHack(armed) {
           f.classList.add('got');
           found.push(d);
           drawKeys();
-          if (found.length === 6) say("That's all six. Their login's coming up.");
-          else say(found.length === 1 ? "That's a key. Keep them coming." : pick(['Got it.', 'Another one.', 'Good. More.', 'Saved.']));
+          if (found.length === KEY) say("That's the full key. Their login's coming up.");
+          else if (found.length === 1) say("That's a key. Keep them coming.");
+          else {
+            const lines = GOT.filter(l => l !== lastGot);
+            say((lastGot = lines[Math.floor(Math.random() * lines.length)]));
+          }
         };
       }
       q('.ch-col').append(row);
@@ -329,9 +334,11 @@ export function counterHack(armed) {
     const win = async () => {
       over = true;
       q('.ch-armed').textContent = `ORDER CANCELLED · ${armed} SAFE`;
-      await say(`I'm in. Cancelling their order… done. ${armed} birds safe.`);
+      await say("I'm in… I've reverted their kill order. Our satellites are safe.");
       await sleep(900);
-      say("Copying everything I can find… that's their ship. Four weak points, vents straight to the core.");
+      say(
+        "I'm copying everything I can find from their memory dumps. Wait… that's their ship. Four weak points, vents straight to the core.",
+      );
       for (let k = 0; k <= 20; k++) {
         schematic(canvas, k / 20, q('.ch-pct'));
         await sleep(160);
@@ -360,8 +367,8 @@ export function counterHack(armed) {
       if (phase === 'dump' && !over) {
         y -= DUMP_SPEED * dt;
         q('.ch-col').style.transform = `translateY(${y}px)`;
-        // the dump's done once all six are saved, or the last piece has scrolled past
-        if (found.length === 6 || y + pieceRows[5] * DUMP_ROW < -DUMP_ROW) {
+        // the dump's done once the whole key is saved, or the last piece has scrolled past
+        if (found.length === KEY || y + pieceRows[KEY - 1] * DUMP_ROW < -DUMP_ROW) {
           phase = 'wait';
           setTimeout(showLogin, 900);
         }
