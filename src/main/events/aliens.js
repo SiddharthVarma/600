@@ -103,24 +103,164 @@ const onFace = (u, v) => {
   const { x0, y0, L, ux, uy } = geom();
   return [x0 + (u / 600) * ux, y0 + (u / 600) * uy + (v / 600) * L];
 };
-function weakPoint(wx, wy, i, t) {
+function weakPoint(c, wx, wy, i, t) {
   if (cube.hit > i) {
-    ctx.fillStyle = '#060606';
-    ctx.fillRect(wx - 30, wy - 30, 60, 60);
+    c.fillStyle = '#060606';
+    c.fillRect(wx - 30, wy - 30, 60, 60);
     return;
   }
   for (let k = 0; k < 8; k++) {
-    ctx.fillStyle = k % 2 ? '#f2c14e' : '#111';
-    ctx.fillRect(wx - 34 + k * 8.5, wy - 34, 8.5, 6);
-    ctx.fillRect(wx - 34 + k * 8.5, wy + 28, 8.5, 6);
+    c.fillStyle = k % 2 ? '#f2c14e' : '#111';
+    c.fillRect(wx - 34 + k * 8.5, wy - 34, 8.5, 6);
+    c.fillRect(wx - 34 + k * 8.5, wy + 28, 8.5, 6);
   }
   const p = 0.6 + 0.4 * Math.sin(t / 200 + i);
-  ctx.fillStyle = `rgba(255,140,60,${0.5 * p})`;
-  ctx.fillRect(wx - 30, wy - 28, 60, 56);
-  ctx.fillStyle = `rgba(255,220,140,${p})`;
-  ctx.fillRect(wx - 16, wy - 14, 32, 28);
-  ctx.fillStyle = '#3a1a10';
-  for (let k = 0; k < 4; k++) ctx.fillRect(wx - 16, wy - 12 + k * 7, 32, 2);
+  c.fillStyle = `rgba(255,140,60,${0.5 * p})`;
+  c.fillRect(wx - 30, wy - 28, 60, 56);
+  c.fillStyle = `rgba(255,220,140,${p})`;
+  c.fillRect(wx - 16, wy - 14, 32, 28);
+  c.fillStyle = '#3a1a10';
+  for (let k = 0; k < 4; k++) c.fillRect(wx - 16, wy - 12 + k * 7, 32, 2);
+}
+// a face of the cube, drawn into c in its own 600 × 600 space: panels, seams and blinking lights; the panelled face also
+// has its stickers and, once the schematic has given them away, its weak points
+const FACES = {
+  dark: [GREEBLE_DARK, LIGHTS_DARK, '#121418'],
+  top: [GREEBLE_TOP, LIGHTS_TOP, '#2b2f36'],
+  hero: [GREEBLE, LIGHTS, '#1b1e23'],
+};
+function paintFace(c, k, t) {
+  const [greeble, lights, fill] = FACES[k],
+    blink = Math.floor(t / 500);
+  c.fillStyle = fill;
+  c.fillRect(0, 0, 600, 600);
+  for (const [gx, gy, gw, gh, col] of greeble) {
+    c.fillStyle = col;
+    c.fillRect(gx, gy, gw, gh);
+  }
+  c.fillStyle = '#0d0e10';
+  for (let i = 1; i < 6; i++) {
+    c.fillRect(0, i * 100, 600, 2);
+    c.fillRect(i * 100, 0, 2, 600);
+  }
+  for (const [lx, ly, col] of lights)
+    if ((lx * 7 + ly + blink) % 9 > 1) {
+      c.fillStyle = col;
+      c.fillRect(lx, ly, 3, 3);
+    }
+  if (k !== 'hero') return;
+  c.font = '600 15px monospace';
+  STICKERS.forEach(([txt, bg, fg], i) => {
+    const w = c.measureText(txt).width + 18;
+    c.fillStyle = bg;
+    c.fillRect(20 + i * 24, 480 + i * 34, w, 22);
+    c.fillStyle = fg;
+    c.fillText(txt, 29 + i * 24, 496 + i * 34);
+  });
+  if (cube.weak) WEAK.forEach(([wx, wy], i) => weakPoint(c, wx, wy, i, t));
+}
+// each face on screen: an origin and its two axes
+function faces() {
+  const { x0, y0, L, ux, uy } = geom();
+  return {
+    dark: { o: [x0 + ux, y0 + uy], a: [ux, -uy], b: [0, L] },
+    top: { o: [x0, y0], a: [ux, uy], b: [ux, -uy] },
+    hero: { o: [x0, y0], a: [ux, uy], b: [0, L] },
+  };
+}
+const onto = (f, c = ctx) => c.transform(f.a[0] / 600, f.a[1] / 600, f.b[0] / 600, f.b[1] / 600, f.o[0], f.o[1]);
+const faceAt = (f, u, v) => [f.o[0] + (f.a[0] * u + f.b[0] * v) / 600, f.o[1] + (f.a[1] * u + f.b[1] * v) / 600];
+
+// ---------------------------------------------------------------- the cube coming apart
+// A chain of explosions across its panelled face while it shudders, each leaving smoke where it went off; then it
+// cloaks the way it did when it first turned up, flickering and tearing, and is gone as it slides back. It's drawn
+// from its faces, painted once into textures when it starts.
+const WRECK_FOR = 4.6, // seconds until it's gone
+  CLOAK_AT = 1.8;
+let wreck = null;
+function startWreck(t) {
+  const F = faces(),
+    tex = {};
+  for (const k of ['dark', 'top', 'hero']) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 600;
+    paintFace(c.getContext('2d'), k, t);
+    tex[k] = c;
+  }
+  // the explosions: where on the panelled face, when, how big
+  const booms = Array.from({ length: 10 }, (_, i) => ({
+    u: rnd(40, 340),
+    v: rnd(40, 560),
+    at: i * 0.17 + rnd(-0.05, 0.05),
+    r: rnd(33, 55),
+  }));
+  wreck = { F, tex, booms, smoke: [] };
+}
+const fireball = (x, y, r, k) => {
+  const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(255,250,230,${1 - k})`);
+  gr.addColorStop(0.35, `rgba(255,190,90,${0.9 * (1 - k)})`);
+  gr.addColorStop(0.7, `rgba(255,90,60,${0.6 * (1 - k)})`);
+  gr.addColorStop(1, 'rgba(255,60,60,0)');
+  ctx.fillStyle = gr;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+};
+// the whole cube from its textures, with something laid over each face (in its own space) if wanted
+function wholeCube(over) {
+  for (const k of ['dark', 'top', 'hero']) {
+    ctx.save();
+    onto(wreck.F[k]);
+    ctx.drawImage(wreck.tex[k], 0, 0);
+    if (over) over(k);
+    ctx.restore();
+  }
+}
+function drawWreck(age, dt) {
+  const { F } = wreck,
+    // shuddering under the explosions; then, cloaking, sliding back and flickering out
+    k = Math.min(1, Math.max(0, (age - CLOAK_AT) / (WRECK_FOR - CLOAK_AT - 0.4))),
+    dx = 70 * k + (age < CLOAK_AT ? rnd(-3, 3) : 0),
+    dy = age < CLOAK_AT ? rnd(-3, 3) : 0,
+    al = (1 - k) * (k > 0 && Math.random() < 0.35 ? 0.3 : 1),
+    moved = ([x, y]) => [x + dx, y + dy];
+  if (al > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = al;
+    ctx.translate(dx, dy);
+    wholeCube();
+    ctx.restore();
+    // thin red tears across it, as when it first turned up
+    if (k > 0 && Math.random() < 0.6) {
+      const [x, y] = moved(F.hero.o);
+      ctx.fillStyle = 'rgba(255,89,100,.3)';
+      ctx.fillRect(x - 4, rnd(y, y + F.hero.b[1]), W - x + 4, rnd(1, 3));
+    }
+  }
+  // the explosions, each leaving smoke behind where it went off
+  for (const b of wreck.booms) {
+    const q = (age - b.at) / 0.6;
+    if (q <= 0 || q >= 1) continue;
+    const [x, y] = moved(faceAt(F.hero, b.u, b.v));
+    if (!b.fired) {
+      b.fired = true;
+      spark(x, y, Math.round(b.r / 4), FIRE, 160);
+      wreck.smoke.push({ x, y, r: b.r * 0.5, life: rnd(2.5, 4), age: 0, vx: rnd(-15, 15), vy: rnd(-15, 5) });
+    }
+    fireball(x, y, b.r * (0.35 + 0.65 * q), q);
+  }
+  for (const p of wreck.smoke) {
+    p.age += dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    const k = p.age / p.life;
+    if (k >= 1) continue;
+    const r = p.r * (1 + k * 2),
+      gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+    gr.addColorStop(0, `rgba(60,58,60,${0.4 * (1 - k)})`);
+    gr.addColorStop(1, 'rgba(60,58,60,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+  }
 }
 // behind everything, like the flare's sun
 export function drawCube(t) {
@@ -133,58 +273,38 @@ export function drawCube(t) {
   cube.alpha += (C.a - cube.alpha) * Math.min(1, dt * 1.8);
   let al = cube.alpha;
   if (C.f) al *= 1 - C.f * 0.5 * (Math.sin(t * 0.023) * 0.5 + 0.5) * (Math.sin(t * 0.0031) > 0.3 ? 1 : 0.2);
-  // coming apart: bursts all over it for two seconds, fading out over three
-  if (cube.dying) {
-    const age = (t - cube.dying) / 1000;
-    al *= Math.max(0, 1 - age / 3);
-    if (age < 2 && Math.random() < 0.35) spark(...onFace(rnd(60, 560), rnd(60, 560)), 40, FIRE, 240);
-    if (age > 3) {
-      cube.dying = 0;
-      cube.alpha = 0;
-      reveal('hidden');
-    }
-  }
   if (al <= 0.01 || cube.x > W + 40) return;
   const { x0, y0, L, ux, uy } = geom(),
     nx = x0 + ux, // the near corner's top
     ny = y0 + uy;
-  ctx.save();
-  ctx.globalAlpha = al;
-  const glow = ctx.createRadialGradient(nx, ny + L * 0.4, 0, nx, ny + L * 0.4, W * 0.5);
-  glow.addColorStop(0, 'rgba(110,30,30,.35)');
+  // its red glow (dying away as it comes apart)
+  const age = cube.dying ? (t - cube.dying) / 1000 : 0,
+    glow = ctx.createRadialGradient(nx, ny + L * 0.4, 0, nx, ny + L * 0.4, W * 0.5);
+  glow.addColorStop(0, `rgba(110,30,30,${0.35 * al * Math.max(0, 1 - age / WRECK_FOR)})`);
   glow.addColorStop(1, 'rgba(110,30,30,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
-  const blink = Math.floor(t / 500);
-  // a face: panels, seams and blinking lights in its own 600 × 600 space
-  const panels = (greeble, lights, fill) => {
-    ctx.fillStyle = fill;
-    ctx.fillRect(0, 0, 600, 600);
-    for (const [gx, gy, gw, gh, c] of greeble) {
-      ctx.fillStyle = c;
-      ctx.fillRect(gx, gy, gw, gh);
+  // coming apart
+  if (cube.dying) {
+    if (!wreck) startWreck(t);
+    drawWreck(age, dt);
+    if (age > WRECK_FOR) {
+      cube.dying = 0;
+      cube.alpha = 0;
+      wreck = null;
+      reveal('hidden');
     }
-    ctx.fillStyle = '#0d0e10';
-    for (let k = 1; k < 6; k++) {
-      ctx.fillRect(0, k * 100, 600, 2);
-      ctx.fillRect(k * 100, 0, 2, 600);
-    }
-    for (const [lx, ly, c] of lights)
-      if ((lx * 7 + ly + blink) % 9 > 1) {
-        ctx.fillStyle = c;
-        ctx.fillRect(lx, ly, 3, 3);
-      }
-  };
-  // the dark side, right and up from the near corner
+    return;
+  }
   ctx.save();
-  ctx.transform(ux / 600, -uy / 600, 0, L / 600, nx, ny);
-  panels(GREEBLE_DARK, LIGHTS_DARK, '#121418');
-  ctx.restore();
-  // the top, a diamond back from the near corner
-  ctx.save();
-  ctx.transform(ux / 600, uy / 600, ux / 600, -uy / 600, x0, y0);
-  panels(GREEBLE_TOP, LIGHTS_TOP, '#2b2f36');
-  ctx.restore();
+  ctx.globalAlpha = al;
+  const F = faces();
+  for (const k of ['dark', 'top']) {
+    ctx.save();
+    onto(F[k]);
+    paintFace(ctx, k, t);
+    ctx.restore();
+  }
   // the near edges catch a little light, so it reads as a solid
   ctx.strokeStyle = 'rgba(255,255,255,.08)';
   ctx.lineWidth = 1.5;
@@ -197,17 +317,8 @@ export function drawCube(t) {
   ctx.stroke();
   ctx.lineWidth = 1;
   // the panelled face, toward the Earth
-  ctx.transform(ux / 600, uy / 600, 0, L / 600, x0, y0);
-  panels(GREEBLE, LIGHTS, '#1b1e23');
-  ctx.font = '600 15px monospace';
-  STICKERS.forEach(([txt, bg, fg], i) => {
-    const w = ctx.measureText(txt).width + 18;
-    ctx.fillStyle = bg;
-    ctx.fillRect(20 + i * 24, 480 + i * 34, w, 22);
-    ctx.fillStyle = fg;
-    ctx.fillText(txt, 29 + i * 24, 496 + i * 34);
-  });
-  if (cube.weak) WEAK.forEach(([wx, wy], i) => weakPoint(wx, wy, i, t));
+  onto(F.hero);
+  paintFace(ctx, 'hero', t);
   ctx.restore();
   // half cloaked: thin red tears across its visible edge now and then
   if (C.f > 0.3 && Math.random() < 0.3) {
@@ -780,6 +891,7 @@ export function resetAliens() {
   flagged = new Set();
   beam = false;
   Object.assign(cube, { weak: false, hit: 0, dying: 0 });
+  wreck = null;
   reveal('hidden');
   storyQuiet();
   storyGlitch(false);
