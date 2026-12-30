@@ -1,4 +1,4 @@
-import { H, W, camera, ctx, point, satellites, updateNetwork } from '../constellation.js';
+import { H, W, camera, ctx, orbitUnit, point, satellites, updateNetwork } from '../constellation.js';
 import { storyQuiet, storySay } from '../intro.js';
 import { pacingStage } from '../pacing.js';
 import { panel } from '../panel.js';
@@ -46,43 +46,62 @@ const RAMS = 4, // satellites flown into the weak points: never let the missiles
 const up = () => satellites.filter(s => !s.lost);
 
 // ---------------------------------------------------------------- the cube
-// Where it sits for each beat: x of its near edge (from the right of the screen), how solid it looks, how much it
-// flickers (cloaking). It eases between them.
+// A true 2:1 pixel isometric cube (every edge the same length on screen), turned so its panelled face is toward the
+// Earth; its other side runs off the right of the screen. It only ever peeks in from the right, never over the rings.
+// For each beat: how much of the panelled face's width shows (fully in, enough for all 4 weak points), how solid it
+// looks, how much it flickers (cloaking). x is its left edge, eased between them.
 const CUBE = {
-  hidden: { at: () => W + 80, a: 0, f: 0 },
-  shimmer: { at: () => W - 10, a: 0.25, f: 1 },
-  sliver: { at: () => W - 80, a: 0.8, f: 0.5 },
-  peek: { at: () => W - 190, a: 0.92, f: 0.2 },
-  full: { at: () => W * 0.8, a: 1, f: 0 },
+  hidden: { show: 0, a: 0, f: 0 }, // (off the right edge)
+  shimmer: { show: 0.02, a: 0.25, f: 1 },
+  sliver: { show: 0.1, a: 0.8, f: 0.5 },
+  peek: { show: 0.28, a: 0.92, f: 0.2 },
+  full: { show: 0.6, a: 1, f: 0 },
 };
+// just past the outer ring: the cube's left edge never comes in further than this
+const ringEdge = () => W / 2 + orbitUnit() * (0.15 + 9 * 0.038) + 30;
+// its edge length on screen: from the window's height, and no bigger than lets it show enough, fully in, beside the rings
+const cubeSize = () => Math.max(H * 0.16, Math.min(H * 0.42, (W - 12 - ringEdge()) / (CUBE.full.show * 0.894)));
+const cubeAt = k => Math.max(ringEdge(), W - 12 - CUBE[k].show * cubeSize() * 0.894);
 const cube = { state: 'hidden', x: null, alpha: 0, last: 0, weak: false, hit: 0, dying: 0 };
 const reveal = k => (cube.state = k);
 // its front face: greebles, panel seams, blinking lights and bumper stickers, drawn in its own 600 × 600 space; once
 // the schematic has given them away, its 4 weak points too
 const SHADES = ['#24272d', '#2d3138', '#17191d', '#353941', '#1e2126'],
+  SHADES_DARK = ['#15171b', '#1a1c21', '#101114', '#1d2025'],
+  SHADES_TOP = ['#30343b', '#3a3f47', '#262a30', '#41464f'],
   GREEBLE = Array.from({ length: 220 }, () => [rnd(0, 590), rnd(0, 590), rnd(6, 60), rnd(4, 30), pick(SHADES)]),
   LIGHTS = Array.from({ length: 140 }, () => [rnd(0, 596), rnd(0, 596), pick(['#ff5964', '#ffb347', '#ff5964'])]),
+  // its dark side: the same, in shadow
+  GREEBLE_DARK = Array.from({ length: 160 }, () => [rnd(0, 590), rnd(0, 590), rnd(6, 60), rnd(4, 30), pick(SHADES_DARK)]),
+  LIGHTS_DARK = Array.from({ length: 60 }, () => [rnd(0, 596), rnd(0, 596), pick(['#ff5964', '#ffb347'])]),
+  // its top: the same, catching more light
+  GREEBLE_TOP = Array.from({ length: 160 }, () => [rnd(0, 590), rnd(0, 590), rnd(6, 60), rnd(4, 30), pick(SHADES_TOP)]),
+  LIGHTS_TOP = Array.from({ length: 50 }, () => [rnd(0, 596), rnd(0, 596), pick(['#ff5964', '#ffb347'])]),
   STICKERS = [
     ['MY OTHER CAR IS A DEATH STAR', '#eeeeea', '#222'],
     ['HONK IF YOU WANT PROBING', '#f2c14e', '#222'],
     ['I ♥ EARTH (FOR DINNER)', '#ff5964', '#fff'],
   ],
+  // (in the part of the face that shows, fully in)
   WEAK = [
-    [150, 150],
-    [410, 190],
-    [210, 350],
-    [440, 380],
+    [100, 150],
+    [270, 200],
+    [130, 370],
+    [290, 420],
   ];
 const FIRE = ['#ffd166', '#ff8a3d', '#ff5964', '#fff1b8', '#9aa0a8'];
+// L: its height (a little more than its other edges: it's a bit taller than it is wide); (x0, y0): the top of its left
+// edge, where the panelled face starts; the panelled face runs right and down (ux, uy) to the near corner, the dark side
+// right and up from there, the top back up from both
 const geom = () => {
-  const s = H * 0.78,
-    a = W * 0.34;
-  return { x0: cube.x, y0: H * 0.2, s, a, b: a * 0.5 };
+  const E = cubeSize(),
+    tall = E * 1.3;
+  return { x0: cube.x, y0: H * 0.5 - tall * 0.5, L: tall, ux: E * 0.894, uy: E * 0.447 };
 };
-// a point on the front face, (u, v) in its 600 × 600 space, on screen
+// a point on the panelled face, (u, v) in its 600 × 600 space, on screen
 const onFace = (u, v) => {
-  const { x0, y0, s, a, b } = geom();
-  return [x0 + (u / 600) * a, y0 - (u / 600) * b + (v / 600) * s];
+  const { x0, y0, L, ux, uy } = geom();
+  return [x0 + (u / 600) * ux, y0 + (u / 600) * uy + (v / 600) * L];
 };
 function weakPoint(wx, wy, i, t) {
   if (cube.hit > i) {
@@ -108,8 +127,9 @@ export function drawCube(t) {
   const C = CUBE[cube.state],
     dt = Math.min(0.05, (t - (cube.last || t)) / 1000);
   cube.last = t;
-  if (cube.x == null) cube.x = C.at();
-  cube.x += (C.at() - cube.x) * Math.min(1, dt * 1.5);
+  const to = cube.state === 'hidden' ? W + 40 : cubeAt(cube.state);
+  if (cube.x == null) cube.x = to;
+  cube.x += (to - cube.x) * Math.min(1, dt * 1.5);
   cube.alpha += (C.a - cube.alpha) * Math.min(1, dt * 1.8);
   let al = cube.alpha;
   if (C.f) al *= 1 - C.f * 0.5 * (Math.sin(t * 0.023) * 0.5 + 0.5) * (Math.sin(t * 0.0031) > 0.3 ? 1 : 0.2);
@@ -125,48 +145,67 @@ export function drawCube(t) {
     }
   }
   if (al <= 0.01 || cube.x > W + 40) return;
-  const { x0, y0, s, a, b } = geom();
+  const { x0, y0, L, ux, uy } = geom(),
+    nx = x0 + ux, // the near corner's top
+    ny = y0 + uy;
   ctx.save();
   ctx.globalAlpha = al;
-  const glow = ctx.createRadialGradient(x0 + a * 0.4, y0 + s * 0.4, 0, x0 + a * 0.4, y0 + s * 0.4, W * 0.5);
+  const glow = ctx.createRadialGradient(nx, ny + L * 0.4, 0, nx, ny + L * 0.4, W * 0.5);
   glow.addColorStop(0, 'rgba(110,30,30,.35)');
   glow.addColorStop(1, 'rgba(110,30,30,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
-  // the top face, going back up and to the right
+  const blink = Math.floor(t / 500);
+  // a face: panels, seams and blinking lights in its own 600 × 600 space
+  const panels = (greeble, lights, fill) => {
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, 600, 600);
+    for (const [gx, gy, gw, gh, c] of greeble) {
+      ctx.fillStyle = c;
+      ctx.fillRect(gx, gy, gw, gh);
+    }
+    ctx.fillStyle = '#0d0e10';
+    for (let k = 1; k < 6; k++) {
+      ctx.fillRect(0, k * 100, 600, 2);
+      ctx.fillRect(k * 100, 0, 2, 600);
+    }
+    for (const [lx, ly, c] of lights)
+      if ((lx * 7 + ly + blink) % 9 > 1) {
+        ctx.fillStyle = c;
+        ctx.fillRect(lx, ly, 3, 3);
+      }
+  };
+  // the dark side, right and up from the near corner
+  ctx.save();
+  ctx.transform(ux / 600, -uy / 600, 0, L / 600, nx, ny);
+  panels(GREEBLE_DARK, LIGHTS_DARK, '#121418');
+  ctx.restore();
+  // the top, a diamond back from the near corner
+  ctx.save();
+  ctx.transform(ux / 600, uy / 600, ux / 600, -uy / 600, x0, y0);
+  panels(GREEBLE_TOP, LIGHTS_TOP, '#2b2f36');
+  ctx.restore();
+  // the near edges catch a little light, so it reads as a solid
+  ctx.strokeStyle = 'rgba(255,255,255,.08)';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(x0, y0);
-  ctx.lineTo(x0 + a, y0 - b);
-  ctx.lineTo(x0 + a * 1.5, y0 - b * 2.3);
-  ctx.lineTo(x0 + a * 0.5, y0 - b * 1.3);
-  ctx.closePath();
-  ctx.fillStyle = '#2b2f36';
-  ctx.fill();
-  ctx.transform(a / 600, -b / 600, 0, s / 600, x0, y0);
-  ctx.fillStyle = '#1b1e23';
-  ctx.fillRect(0, 0, 600, 600);
-  for (const [gx, gy, gw, gh, c] of GREEBLE) {
-    ctx.fillStyle = c;
-    ctx.fillRect(gx, gy, gw, gh);
-  }
-  ctx.fillStyle = '#0d0e10';
-  for (let k = 1; k < 6; k++) {
-    ctx.fillRect(0, k * 100, 600, 2);
-    ctx.fillRect(k * 100, 0, 2, 600);
-  }
-  const blink = Math.floor(t / 500);
-  for (const [lx, ly, c] of LIGHTS)
-    if ((lx * 7 + ly + blink) % 9 > 1) {
-      ctx.fillStyle = c;
-      ctx.fillRect(lx, ly, 3, 3);
-    }
+  ctx.lineTo(nx, ny);
+  ctx.lineTo(nx + ux, ny - uy);
+  ctx.moveTo(nx, ny);
+  ctx.lineTo(nx, ny + L);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  // the panelled face, toward the Earth
+  ctx.transform(ux / 600, uy / 600, 0, L / 600, x0, y0);
+  panels(GREEBLE, LIGHTS, '#1b1e23');
   ctx.font = '600 15px monospace';
   STICKERS.forEach(([txt, bg, fg], i) => {
     const w = ctx.measureText(txt).width + 18;
     ctx.fillStyle = bg;
-    ctx.fillRect(40 + i * 40, 470 + i * 34, w, 22);
+    ctx.fillRect(20 + i * 24, 480 + i * 34, w, 22);
     ctx.fillStyle = fg;
-    ctx.fillText(txt, 49 + i * 40, 486 + i * 34);
+    ctx.fillText(txt, 29 + i * 24, 496 + i * 34);
   });
   if (cube.weak) WEAK.forEach(([wx, wy], i) => weakPoint(wx, wy, i, t));
   ctx.restore();
