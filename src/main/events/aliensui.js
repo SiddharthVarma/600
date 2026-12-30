@@ -523,13 +523,13 @@ export function ramRun({ zoomIn, atShip, zoomOut }) {
 }
 
 // ---------------------------------------------------------------- the ending
-// EARTH SAVED, the stats, the credits and KEEP PLAYING (resolves when it's pressed)
+// Earth Saved!, the satellites still flying, the credits and KEEP PLAYING (resolves when it's pressed)
 export function ending(stats) {
   return new Promise(resolve => {
     const box = el(
       'end',
-      '<div><h1>EARTH SAVED</h1><div class="end-stats"></div><div class="end-credits">' +
-        '<b>SIX HUNDRED</b><br>made by <b>Siddharth Varma</b><br>hope you had fun!</div>' +
+      '<div><h1>EARTH SAVED!</h1><div class="end-stats"></div><div class="end-credits">' +
+        '<b>SIX HUNDRED</b><br>made by <b>Siddharth Varma</b><br>happy flying!</div>' +
         '<button class="end-keep">KEEP PLAYING</button></div>',
     );
     box.querySelector('.end-stats').innerHTML = stats.join('<br>');

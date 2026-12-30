@@ -24,7 +24,7 @@ import { EVENT_TYPES, activeEvent, eventIncoming, holdForFaults, resolveEvent, s
 //   break2  the schematic shows 4 weak points, vents to its core: we'll have to fly satellites into it
 //   wave3   it comes fully in and fires its heaviest barrage; then the ram run: 4 satellites into its 4 weak points
 //   win     it comes apart; John G calls to say well done
-//   end     EARTH SAVED, credits, KEEP PLAYING
+//   end     Earth Saved!, credits, KEEP PLAYING
 // The cube is there from wave 1, mostly past the right edge, showing a little more each wave. A wave is an event like
 // any other (it waits for a quiet moment; meanwhile fault timers pause and the science stack glitches away).
 // It starts once the player has done everything (progress.js), at a quiet moment after the visit's opening; a visit
@@ -810,8 +810,7 @@ const BEATS = {
     storyNews('SHAREHOLDERS', 'holders', 'Record quarter. Thanks, aliens.');
   },
   async end() {
-    const stats = [`${up().length} of 600 satellites still flying`, 'mothership destroyed · 4 of 4 weak points'];
-    await ending([...stats, "the aliens won't be back"]);
+    await ending([`${up().length} of 600 satellites still flying`]);
     storySay("Back to work, then. The faults won't fix themselves.", 6000);
   },
 };
