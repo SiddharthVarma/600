@@ -1977,6 +1977,13 @@ body:has(.repair-modal.show) .sudo.on {
   background: #000;
 }
 
+/* while the camera zooms into the ram run and back out: everything but the main screen and the run steps aside */
+body.ram-zoom > :not(#stage):not(.ram-frame) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+
 /* the ending */
 .end {
   position: fixed;

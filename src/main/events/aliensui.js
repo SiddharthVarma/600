@@ -478,25 +478,47 @@ export function schematic(c, n, pct) {
 }
 
 // ---------------------------------------------------------------- wave 3: the ram run
-// The chase-cam run (public/ramrun.html) full screen: fly 4 satellites into the cube's 4 weak points. Resolves with
-// how many satellites were lost on the way once all 4 are down.
-export function ramRun() {
+// The chase-cam run (public/ramrun.html, seamless) full screen: fly 4 satellites into the cube's 4 weak points. The
+// rest of the page steps aside, and the main screen's camera (aliens.js) does the way in and out: after a second's
+// lock on the satellite, zoomIn carries the camera into it, and the ram run opens in a circle from where its own
+// satellite sits; once all 4 are down, atShip puts the camera in close on the ship as the run closes in a circle onto
+// it, and zoomOut pulls back. Resolves with how many satellites were lost on the way.
+const RAM_SAT = '50% 74.7%',
+  RAM_SHIP = '52% 40%';
+const iris = (f, at, from, to, ms, easing) =>
+  f.animate([{ clipPath: `circle(${from} at ${at})` }, { clipPath: `circle(${to} at ${at})` }], { duration: ms, easing, fill: 'forwards' })
+    .finished;
+export function ramRun({ zoomIn, atShip, zoomOut }) {
   return new Promise(resolve => {
     const f = document.createElement('iframe');
     f.className = 'ram-frame';
-    f.src = `${ASSETS}ramrun.html`;
+    f.src = `${ASSETS}ramrun.html?seamless`;
     f.title = 'Ram run';
+    f.style.clipPath = `circle(0px at ${RAM_SAT})`;
     document.body.appendChild(f);
-    const done = e => {
+    document.body.classList.add('ram-zoom');
+    const loaded = new Promise(r => f.addEventListener('load', r, { once: true }));
+    (async () => {
+      await sleep(1000);
+      const zoom = zoomIn();
+      await sleep(1150);
+      await loaded;
+      await iris(f, RAM_SAT, '0px', '150vmax', 650, 'cubic-bezier(.55,0,.85,.35)');
+      await zoom;
+      f.contentWindow.postMessage({ type: 'ram-go' }, '*');
+      f.contentWindow.focus();
+    })();
+    const done = async e => {
       if (e.source !== f.contentWindow || e.data?.type !== 'ram-done') return;
       removeEventListener('message', done);
-      setTimeout(() => {
-        f.remove();
-        resolve(e.data.lost || 0);
-      }, 1500);
+      atShip();
+      await iris(f, RAM_SHIP, '150vmax', '0px', 700, 'cubic-bezier(.2,.6,.4,1)');
+      f.remove();
+      await zoomOut();
+      document.body.classList.remove('ram-zoom');
+      resolve(e.data.lost || 0);
     };
     addEventListener('message', done);
-    f.addEventListener('load', () => f.contentWindow.focus());
   });
 }
 

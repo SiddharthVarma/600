@@ -29,6 +29,9 @@ export const satellites = Array.from({ length: 600 }, (_, i) => ({
   rejoining: false,
   rejoinProgress: 0,
 }));
+// the camera: still, except in wave 3, which zooms it in on a satellite and back out from the ship (aliens.js). A point
+// (x, y) on the main screen is drawn at (x·z + tx, y·z + ty).
+export const camera = { z: 1, tx: 0, ty: 0 };
 export function updateNetwork() {
   const active = satellites.filter(s => !s.lost).length;
   const network = document.getElementById('network');
@@ -113,7 +116,9 @@ function drawBursts(t) {
   }
 }
 export function draw(t) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  ctx.setTransform(dpr * camera.z, 0, 0, dpr * camera.z, dpr * camera.tx, dpr * camera.ty);
   drawSun(t);
   drawCube(t);
   const slow = 1,
@@ -201,5 +206,6 @@ export function draw(t) {
   drawHighlight(t);
   drawSunFlash();
   drawGRB(t);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   requestAnimationFrame(draw);
 }

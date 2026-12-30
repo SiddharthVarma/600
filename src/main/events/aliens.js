@@ -1,4 +1,4 @@
-import { H, W, ctx, point, satellites, updateNetwork } from '../constellation.js';
+import { H, W, camera, ctx, point, satellites, updateNetwork } from '../constellation.js';
 import { storyQuiet, storySay } from '../intro.js';
 import { pacingStage } from '../pacing.js';
 import { panel } from '../panel.js';
@@ -320,6 +320,92 @@ export function drawAliens(t) {
     ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
   });
   ctx.globalAlpha = 1;
+  drawRamSat(t);
+}
+
+// ---------------------------------------------------------------- wave 3's zoom into the ram run and back
+// Clicking the ticket: the satellite nearest the ship gets a blinking lock, the camera zooms in on it until it sits
+// where the ram run's satellite sits (and looks like it: gold body, blue panels), and the ram run opens in a circle from
+// it (aliensui.js). When the last weak point goes, the ram run closes in a circle onto the ship, and the camera pulls
+// back from it as it comes apart.
+const RAM_SAT = [0.5, 0.747], // where the ram run's satellite and ship sit, as fractions of the screen
+  RAM_SHIP = [0.52, 0.4],
+  RAM_ZOOM = 40;
+let ramSat = null,
+  lockAt = 0;
+function drawRamSat(t) {
+  const s = ramSat;
+  if (!s || s.sx == null) return;
+  const x = s.sx,
+    y = s.sy,
+    z = camera.z;
+  ctx.fillStyle = '#2e4c94';
+  ctx.fillRect(x - 6, y - 0.6, 12, 1.2);
+  ctx.fillStyle = '#9aa0aa';
+  ctx.fillRect(x - 2, y - 0.3, 4, 0.6);
+  ctx.fillStyle = '#e8bb4a';
+  ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  ctx.fillStyle = '#7fd0ff';
+  ctx.fillRect(x - 0.5, y - 0.5, 1, 1);
+  if (t - lockAt > 1600) return;
+  // the lock, the same size on screen however far in we are
+  const r = 14 / z,
+    on = Math.floor((t - lockAt) / 180) % 2 === 0;
+  ctx.strokeStyle = on ? '#ff5964' : 'rgba(255,89,100,.45)';
+  ctx.lineWidth = 2 / z;
+  for (const [a, b] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    ctx.beginPath();
+    ctx.moveTo(x + a * r, y + b * r * 0.5);
+    ctx.lineTo(x + a * r, y + b * r);
+    ctx.lineTo(x + a * r * 0.5, y + b * r);
+    ctx.stroke();
+  }
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#ff5964';
+  ctx.font = `600 ${13 / z}px ${getComputedStyle(document.body).getPropertyValue('--font-ui')}`;
+  ctx.fillText(`SAT ${String(s.id).padStart(3, '0')}`, x + 20 / z, y - 14 / z);
+}
+const look = (P, S, z) => Object.assign(camera, { z, tx: S[0] - P[0] * z, ty: S[1] - P[1] * z });
+const tween = (ms, f) =>
+  new Promise(r => {
+    const t0 = performance.now(),
+      step = () => {
+        const k = Math.min(1, (performance.now() - t0) / ms);
+        f(k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+        if (k < 1) requestAnimationFrame(step);
+        else r();
+      };
+    step();
+  });
+// in on the locked satellite, carrying it to where the ram run's sits
+function zoomIn() {
+  const s = ramSat,
+    from = [s.sx, s.sy],
+    to = [W * RAM_SAT[0], H * RAM_SAT[1]];
+  return tween(1700, k =>
+    look([s.sx, s.sy], [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k], Math.exp(Math.log(RAM_ZOOM) * k)),
+  );
+}
+// under the closing ram run: in close on the ship, which is coming apart; then back out
+let shipAt = null;
+function atShip() {
+  ramSat = null;
+  cube.hit = WEAK.length;
+  cube.dying = performance.now();
+  shipAt = onFace(300, 330);
+  look(shipAt, [W * RAM_SHIP[0], H * RAM_SHIP[1]], 2);
+}
+function zoomOut() {
+  const P = shipAt,
+    S0 = [W * RAM_SHIP[0], H * RAM_SHIP[1]];
+  return tween(1800, k => look(P, [S0[0] + (P[0] - S0[0]) * k, S0[1] + (P[1] - S0[1]) * k], Math.exp(Math.log(2) * (1 - k)))).then(() =>
+    look([0, 0], [0, 0], 1),
+  );
 }
 
 // ---------------------------------------------------------------- the arc
@@ -546,19 +632,21 @@ const BEATS = {
     });
     ev.onOpen = null;
     storyQuiet();
-    const lostOnRun = await ramRun();
+    // the first to go: the satellite nearest the ship
+    const near = onFace(0, 300),
+      first = up()
+        .filter(s => !s.anomaly && s.sx != null)
+        .reduce((a, s) => (Math.hypot(s.sx - near[0], s.sy - near[1]) < Math.hypot(a.sx - near[0], a.sy - near[1]) ? s : a));
+    ramSat = first;
+    lockAt = performance.now();
+    const lostOnRun = await ramRun({ zoomIn, atShip, zoomOut });
     if (!live() || activeEvent !== ev) return;
     // the ones flown in, and any shot down on the way, are gone
-    up()
-      .filter(s => !s.anomaly)
-      .slice(0, RAMS + lostOnRun)
-      .forEach(s => {
-        s.lost = true;
-        s.taken = true; // flown away, not blown up here: no burst on the rings
-      });
+    [first, ...up().filter(s => !s.anomaly && s !== first)].slice(0, RAMS + lostOnRun).forEach(s => {
+      s.lost = true;
+      s.taken = true; // flown away, not blown up here: no burst on the rings
+    });
     updateNetwork();
-    cube.hit = WEAK.length;
-    cube.dying = performance.now();
     const lost = lostCount() - before;
     ev.log = 'MOTHERSHIP DESTROYED · ALL FOUR WEAK POINTS';
     ev.hint = `${plural(lost, 'satellite')} lost · ${plural(intercepted, 'missile')} intercepted`;
@@ -646,6 +734,8 @@ export function resetAliens() {
   beat = null;
   state.arc = false;
   state.arcFocus = false;
+  ramSat = null;
+  look([0, 0], [0, 0], 1);
   missiles = [];
   sparks = [];
   flagged = new Set();
