@@ -175,11 +175,12 @@ const hostSat = () => {
   const up = satellites.filter(s => !s.lost);
   return up[Math.floor(Math.random() * up.length)];
 };
+// during an attack on the main screen (the creature, an alien wave) or while the aliens have SUDO, the requests are away
+const sendAway = () => screenAttack() || state.arcFocus;
 export function pushScience(kind, force = false) {
   // none while SUDO's walkthrough runs, nor while it's pointing at the first request (so there's only the one it means),
-  // nor during an attack on the main screen, the creature or an alien wave (the requests are away), nor in the quiet
-  // spell after it
-  if ((state.intro || state.sudoScience || screenAttack() || performance.now() < quietUntil) && !force) return;
+  // nor while the requests are away, nor in the quiet spell after
+  if ((state.intro || state.sudoScience || sendAway() || performance.now() < quietUntil) && !force) return;
   // a new kind of request each time, while there's room; galaxy classification first, while the creature's glimpse in
   // it is still to be seen
   const free = Object.keys(REQUESTS).filter(k => !waiting.some(r => r.kind === k) && (k !== 'atmosphere' || planet));
@@ -324,7 +325,7 @@ function breakUp(rising) {
     t0 = Date.now();
   el.classList.add('glitch');
   // in the creature's purple, or the aliens' red
-  if (rising) el.classList.toggle('alien', activeEvent?.kind === 'aliens');
+  if (rising) el.classList.toggle('alien', activeEvent?.kind === 'aliens' || state.arcFocus);
   awayTimer = setInterval(() => {
     const k = Math.min(1, (Date.now() - t0) / AWAY_FOR),
       p = 0.1 + 0.6 * (rising ? k : 1 - k);
@@ -338,7 +339,7 @@ function breakUp(rising) {
   if (!rising) el.classList.remove('away');
 }
 setInterval(() => {
-  if (screenAttack() === away) return;
+  if (sendAway() === away) return;
   away = !away;
   if (!away) {
     quietUntil = performance.now() + QUIET_AFTER;

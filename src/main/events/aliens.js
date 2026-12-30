@@ -10,8 +10,8 @@ import { callJohn, counterHack, ending, ramRun, transmission } from './aliensui.
 import { EVENT_TYPES, activeEvent, eventIncoming, holdForFaults, resolveEvent, setEventIncoming, startEvent } from './core.js';
 
 // The endgame: the aliens whose air the player has been reading come for the constellation. An arc of beats with normal
-// play in between (faults, science requests and ground incidents carry on in the breaks; no other big event comes until
-// it's over):
+// play in between (science requests and ground incidents carry on in the breaks; no new faults, and no other big event,
+// come until it's over):
 //   hints   odd news on the crawl, a shimmer at the screen's right edge, SUDO noticing it
 //   call    John G's video call: SETI has spotted something coming through the Oort cloud
 //   hack    the aliens take SUDO over (red, GUEST ACCESS), the crawl breaks up, the ops computer opens their
@@ -382,12 +382,12 @@ function countMissiles(ev) {
 const BEATS = {
   async hints() {
     if (!isTesting()) saveArc('hints');
-    storyNews('UNCONFIRMED', 'unconfirmed', 'Amateur astronomers report an object near GEO moving against traffic.');
+    storyNews('LATEST', 'latest', 'Amateur astronomers report an object near GEO moving against traffic.');
     await wait(20000);
     reveal('shimmer');
     storySay("Odd. Something's sitting just past the edge of the screen. It isn't in any catalogue.", 8000);
     await wait(30000);
-    storyNews('UNCONFIRMED', 'unconfirmed', 'A telescope in Chile picks up a signal. Staff blame the microwave.');
+    storyNews('LATEST', 'latest', 'A telescope in Chile picks up a signal. Staff blame the microwave.');
     await wait(25000);
     storyNews('SHAREHOLDERS', 'holders', 'Is that... a cube?');
     await wait(15000);
@@ -400,11 +400,14 @@ const BEATS = {
   async hack(live) {
     if (!(await clearForWave(live))) return;
     setEventIncoming(true); // nothing new arrives while they have the controls
+    state.arcFocus = true; // and the science requests go away, until wave 1's over: one thing to watch
     // each of SUDO's lines gets its full time on screen before the next thing happens
     setTimeout(() => storyGlitch(true), 1500);
-    await storySay("Incoming file on the ops computer. I didn't ask for a fil—", 1800, { cut: true });
-    await storySay('Hello, little operators.', 2600, { hacked: true });
-    await storySay('We left you something.', 2400, { hacked: true });
+    // it stays up to be read, then breaks up as they get in
+    await storySay("Incoming file on the ops computer. I didn't ask for a fil—", 6000, { cut: true, corrupt: true });
+    // their lines stay up a good while: time to read them and take them in
+    await storySay('Hello, little operators.', 5500, { hacked: true });
+    await storySay('We left you something.', 5500, { hacked: true });
     // the ops computer opens by itself
     state.selected = null;
     state.highlighted = [];
@@ -419,7 +422,7 @@ const BEATS = {
     await sleep(600);
     await transmission(VIDEO);
     panel.classList.remove('open');
-    await storySay('Prepare for invasion.', 3000, { hacked: true });
+    await storySay('Prepare for invasion.', 9000, { hacked: true });
     storyGlitch(false);
     setEventIncoming(false);
     storySay("I'm back. They were in my systems. And that thing at the edge just moved. Brace!", 7000);
@@ -433,7 +436,7 @@ const BEATS = {
     intercepted = 0;
     startEvent('aliens', [], { title: '??? · HOSTILE CRAFT IN ORBIT', body: 'Missiles inbound · click them to intercept' });
     storySay('Click the missiles before they reach the satellites!', 5000);
-    storyNews('UNCONFIRMED', 'unconfirmed', 'Unidentified craft firing on satellites in low Earth orbit.');
+    storyNews('LATEST', 'latest', 'Unidentified craft firing on satellites in low Earth orbit.');
     const ev = activeEvent,
       count = countMissiles(ev);
     await salvos(
@@ -449,12 +452,14 @@ const BEATS = {
     const lost = lostCount() - before;
     ev.log = `HOSTILE CRAFT HOLDING FIRE · ${lost ? `${plural(lost, 'SATELLITE')} LOST` : 'ALL SATELLITES HELD'}`;
     ev.hint = `${plural(intercepted, 'missile')} intercepted · it has pulled back, for now`;
+    ev.quiet = true; // no result ticket: SUDO's "It's stopped firing" says it
     resolveEvent(new Set());
+    state.arcFocus = false;
     reveal('shimmer');
     if (!isTesting()) saveArc('wave2');
   },
   async break1() {
-    storyNews('UNCONFIRMED', 'unconfirmed', 'Insurers add an "alien activity" clause to satellite policies.');
+    storyNews('LATEST', 'latest', 'Insurers add an "alien activity" clause to satellite policies.');
     storySay("It's stopped firing. For now. If we have the credits, now's the time to replace what we lost.", 8000);
     await wait(40000);
     storyNews('MILITARY COMMS', 'military', 'Sergeant John G here. Keep those birds in the air!');
@@ -464,6 +469,7 @@ const BEATS = {
   },
   async wave2(live) {
     if (!(await clearForWave(live))) return;
+    state.arcFocus = true; // the science requests stay away from here to the end: break 2 is for the news
     reveal('peek');
     const n = Math.min(ARMED, Math.max(0, up().length - RAMS));
     flagged = new Set(shuffle(up().filter(s => !s.anomaly)).slice(0, n));
@@ -473,7 +479,7 @@ const BEATS = {
       body: `${plural(flagged.size, 'satellite')} set to blow · crack the aliens' login to stop it`,
     });
     const ev = activeEvent;
-    storyNews('UNCONFIRMED', 'unconfirmed', 'Satellites seen blinking out of sync over three continents.');
+    storyNews('LATEST', 'latest', 'Satellites seen blinking out of sync over three continents.');
     await storySay(
       `That video left a backdoor in me. They're using it to send a self-destruct order to ${flagged.size} of our satellites.`,
       4500,
@@ -494,25 +500,25 @@ const BEATS = {
     cube.weak = true;
     ev.log = how === 'won' ? 'ORDER CANCELLED · SCHEMATIC COPIED' : `SELF-DESTRUCT · ${plural(doomed.length, 'SATELLITE')} LOST`;
     ev.hint = how === 'won' ? 'their ship has 4 weak points' : 'SUDO copied their files first: 4 weak points';
+    ev.quiet = true; // no result ticket: the counter-hack window and SUDO have said it
     resolveEvent(new Set());
     reveal('sliver');
     if (!isTesting()) saveArc('wave3');
   },
   async break2() {
     await wait(9000);
-    storyNews('UNCONFIRMED', 'unconfirmed', 'Leaked schematic shows vents straight to the core. Engineers call it "a choice".');
+    storyNews('LATEST', 'latest', 'Leaked schematic shows vents straight to the core. Engineers call it "a nice plot device".');
     storySay(
       "Four weak points, vents straight to its core. We don't have missiles that can reach them. We'll have to fly our satellites in.",
       9000,
     );
-    await wait(40000);
-    storyNews('MILITARY COMMS', 'military', 'Pick four birds you can live without.');
-    await wait(50000);
+    await wait(90000);
     storyNews('SHAREHOLDERS', 'holders', "Wait, you're going to crash them into WHAT?");
     await wait(rnd(30000, 90000));
   },
   async wave3(live) {
     if (!(await clearForWave(live))) return;
+    state.arcFocus = true;
     cube.weak = true;
     reveal('full');
     intercepted = 0;
@@ -555,10 +561,10 @@ const BEATS = {
     cube.dying = performance.now();
     const lost = lostCount() - before;
     ev.log = 'MOTHERSHIP DESTROYED · ALL FOUR WEAK POINTS';
-    ev.hint = `${plural(lost, 'satellite')} gave everything · ${plural(intercepted, 'missile')} intercepted`;
+    ev.hint = `${plural(lost, 'satellite')} lost · ${plural(intercepted, 'missile')} intercepted`;
     resolveEvent(new Set());
     if (!isTesting()) finishArc();
-    storyNews('UNCONFIRMED', 'unconfirmed', 'Mothership breaks up over low Earth orbit. Insurers quietly relieved.');
+    storyNews('LATEST', 'latest', 'Mothership breaks up over low Earth orbit. Insurers quietly relieved.');
     await sleep(3500);
   },
   async win() {
@@ -576,6 +582,7 @@ async function runArc(from) {
   const my = ++gen,
     live = () => my === gen;
   state.arc = true;
+  state.arcFocus = false;
   // picking up mid-arc on a new visit: a word from John G first, then a little while before the wave
   if (!isTesting() && ['wave1', 'wave2', 'wave3'].includes(from)) {
     if (!(await clearForWave(live))) return;
@@ -599,6 +606,7 @@ async function runArc(from) {
   }
   if (live()) {
     state.arc = false;
+    state.arcFocus = false;
     beat = null;
   }
 }
@@ -637,6 +645,7 @@ export function resetAliens() {
   gen++;
   beat = null;
   state.arc = false;
+  state.arcFocus = false;
   missiles = [];
   sparks = [];
   flagged = new Set();

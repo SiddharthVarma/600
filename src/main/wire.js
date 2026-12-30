@@ -254,7 +254,7 @@ addEventListener('sixhundred:station-down', e => {
   if (coming) coming.after(outage(e.detail));
   else run.append(outage(e.detail));
 });
-// The alien arc's news (aliens.js), under its own tag (UNCONFIRMED, MILITARY COMMS…): slotted in straight away the
+// The alien arc's news (aliens.js), under its own tag (LATEST, MILITARY COMMS…): slotted in straight away the
 // same way, or first in line once the crawl is rolling again.
 let story = [];
 export function storyNews(tag, cls, text) {

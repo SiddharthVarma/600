@@ -1,3 +1,4 @@
+import { glyph } from '../glyphs.js';
 import { john, webcam } from '../johng.js';
 
 // The alien arc's screens (aliens.js runs them): John G's video calls, the aliens' transmission, wave 2's counter-hack,
@@ -34,7 +35,7 @@ export async function callJohn(lines) {
   const ring = el(
     'jg-ring',
     '<canvas width="40" height="40"></canvas><div class="jg-who"><div class="jg-tag"><i></i>INCOMING VIDEO CALL · MILITARY COMMS</div>' +
-      '<div class="jg-name">SGT. JOHN G</div><div class="jg-sub">priority: flash</div></div><button class="jg-answer">ANSWER</button>',
+      '<div class="jg-name">SGT. JOHN G</div></div><button class="jg-answer">ANSWER</button>',
   );
   const thumb = ring.querySelector('canvas').getContext('2d');
   thumb.translate(-60, -8);
@@ -167,27 +168,12 @@ const HACK_TIME = 75, // seconds on their countdown
   DUMP_ROW = 24, // px
   DUMP_SPEED = 34, // px per second
   KEY = 10, // key pieces in the dump: their symbol for every digit, 0–9
+  SCHEMATIC_HOLD = 10000, // ms the window stays up with their whole schematic showing, to take it in
   GOT = ['Got it.', 'Another one.', 'Good. More.', 'Saved.', "Keep going, there's more in there."]; // SUDO, as pieces come in
-function glyph(seed) {
-  let s = seed;
-  const r = () => (s = (s * 16807) % 2147483647) / 2147483647,
-    c = document.createElement('canvas');
-  c.width = c.height = 7;
-  const g = c.getContext('2d');
-  g.fillStyle = '#d7b8ff';
-  for (let y = 0; y < 7; y++)
-    for (let x = 0; x < 4; x++)
-      if (r() < 0.5 || (x === 3 && r() < 0.5)) {
-        g.fillRect(x, y, 1, 1);
-        g.fillRect(6 - x, y, 1, 1);
-      }
-  return c.toDataURL();
-}
-let SYMBOLS = null; // their symbols for our digits 0–9, drawn the first time they're needed
+// their symbol for one of our digits, 0–9
 function symbol(d) {
-  SYMBOLS ||= Array.from({ length: 10 }, (_, k) => glyph(4321 + k * 1543));
   const im = new Image();
-  im.src = SYMBOLS[d];
+  im.src = glyph(4321 + d * 1543);
   return im;
 }
 // the window switches on like an old monitor: a bright red line across the middle stretches tall into the window, under
@@ -370,7 +356,7 @@ export function counterHack(armed) {
         await sleep(160);
       }
       q('.ch-pct').textContent = '4 WEAK POINTS';
-      close('won', 3500);
+      close('won', SCHEMATIC_HOLD);
     };
     const lose = () => {
       over = true;
@@ -378,7 +364,7 @@ export function counterHack(armed) {
       say("Too slow. We lost them. But I'd already copied their files.");
       schematic(canvas, 1, q('.ch-pct'));
       q('.ch-pct').textContent = '4 WEAK POINTS';
-      close('lost', 4500);
+      close('lost', SCHEMATIC_HOLD);
     };
     const loop = t => {
       const dt = Math.min(0.05, (t - (last ?? t)) / 1000),

@@ -1126,13 +1126,6 @@ body:has(.repair-modal.show) .sudo.on {
   border-color: rgba(85, 182, 255, 0.35);
 }
 
-/* made-up story news during the alien arc (aliens.js), kept visibly apart from the real headlines */
-.wire-tag.unconfirmed {
-  color: #ffb347;
-  border-color: rgba(255, 179, 71, 0.5);
-  border-style: dashed;
-}
-
 .wire-src {
   color: #e8eaee;
 }
@@ -1385,6 +1378,14 @@ body:has(.repair-modal.show) .sudo.on {
   color: #ff5964;
 }
 
+/* one of their symbols, flickering in among the letters */
+.sudo-glyph {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.12em;
+  image-rendering: pixelated;
+}
+
 /* the crawl, hacked: the same break-up as the creature's, in red */
 .wire.glitch.alien .wire-run,
 .wire.glitch.alien .wire-tag {
@@ -1487,11 +1488,6 @@ body:has(.repair-modal.show) .sudo.on {
 .jg-name {
   margin-top: 3px;
   letter-spacing: 0.08em;
-}
-
-.jg-sub {
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .jg-answer {

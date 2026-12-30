@@ -329,7 +329,8 @@ export function resolveEvent(saved) {
   sunOut();
   state.highlighted = state.highlighted.filter(s => !ev.sats.includes(s));
   updateAlerts();
-  pushAlert({ title: log, body: hint.charAt(0).toUpperCase() + hint.slice(1) + '.', crit: !all });
+  // (an alien wave can go without a result ticket, when SUDO says it instead)
+  if (!ev.quiet) pushAlert({ title: log, body: hint.charAt(0).toUpperCase() + hint.slice(1) + '.', crit: !all });
   if (state.selected && ev.sats.includes(state.selected)) {
     panel.classList.remove('open');
     state.selected = null;
