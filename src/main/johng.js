@@ -21,20 +21,7 @@ export function john(x, { mouth = 0, red = 0, blink = false, t = 0, dx = 0, dy =
   const all = list => list.forEach(r => R(...r));
   const skin = mix(SKIN, FLUSH, red * 0.3),
     skinD = mix(SKIN_D, '#9c4636', red * 0.3);
-  // the room behind him: a dim ops room, a wall map with a blinking marker, a flag stand, a strip light
-  all([
-    [0, 0, 160, 100, '#141b17'],
-    [0, 0, 160, 6, '#1b231f'],
-    [20, 2, 50, 2, '#4a5a45'],
-    [8, 14, 42, 28, '#0f1613'],
-    [9, 15, 40, 26, '#16302a'],
-    [118, 10, 2, 60, '#3a3a2c'],
-    [120, 12, 22, 14, '#58612f'],
-    [120, 12, 22, 4, '#6d7a3a'],
-    [0, 78, 160, 22, '#101512'],
-  ]);
-  for (let i = 0; i < 6; i++) R(12 + i * 6, 18 + (i % 3) * 6, 4, 3, '#24493f');
-  if (Math.floor(t / 500) % 2) R(36, 24, 2, 2, '#ff5964');
+  room(x, t, dx, dy);
   // shoulders and chest in olive fatigues, the open collar and a T-shirt under it
   all([
     [28, 74, 104, 26, '#4c5a33'],
@@ -212,6 +199,141 @@ export function john(x, { mouth = 0, red = 0, blink = false, t = 0, dx = 0, dy =
       const k = (t / 333 + i * 0.37) % 1;
       R(80 + (i - 2) * 9 * k, 60 - 8 * k + 20 * k * k, 1, 1, '#e8efe8');
     }
+}
+// The ops room behind him, kept dark and low-contrast so he stands out: panelled walls and strip lights; on the left a
+// wall map of the world with a scan bar and blinking contacts, a radar scope sweeping under it, a console of blinking
+// buttons; on the right two monitors (scrolling text, an orbit plot), a wall clock on Zulu time, a red alert beacon
+// turning in the corner and throwing its light across the wall; now and then someone walks past behind him.
+const MAP = [
+    '      ######        ####    ######',
+    '    #########      ####### #########',
+    '     #######        #####  ##########',
+    '      #####          ###    ########',
+    '       ####         ######   ######',
+    '         ###        #######    ###',
+    '          ###        #####      ##',
+    '           ###        ####',
+    '            ###       ###        ###',
+    '            ###        ##        ####',
+    '             ##        #          ###',
+    '             #',
+    '             #',
+  ],
+  // the clock's digits, 3 × 5 pixels each, row by row
+  DIGITS = [
+    '111101101101111',
+    '010110010010111',
+    '111001111100111',
+    '111001111001111',
+    '101101111001001',
+    '111100111001111',
+    '111100111101111',
+    '111001001001001',
+    '111101111101111',
+    '111101111001111',
+  ],
+  LIT = ['#5dffb0', '#ffb347', '#ff5964', '#7fd0ff'];
+function room(x, t, dx = 0, dy = 0) {
+  const R = (a, b, w, h, c) => {
+    x.fillStyle = c;
+    x.fillRect(a + dx, b + dy, w, h);
+  };
+  const faint = (k, f) => {
+    x.globalAlpha = k;
+    f();
+    x.globalAlpha = 1;
+  };
+  // walls, seams, ceiling and its strip lights
+  R(0, 0, 160, 100, '#151d19');
+  for (const sx of [27, 53, 107, 133]) R(sx, 6, 1, 72, '#101612');
+  R(0, 52, 160, 1, '#111713');
+  R(0, 0, 160, 6, '#1b241f');
+  for (const lx of [8, 112]) {
+    R(lx, 2, 38, 2, '#9fb39a');
+    faint(0.08, () => R(lx - 6, 6, 50, 6, '#cfe8c8'));
+  }
+  // the wall map: continents, a grid, a scan bar going across, contacts blinking
+  R(3, 9, 46, 28, '#0a0f0d');
+  R(4, 10, 44, 26, '#0e231e');
+  for (let gx = 4; gx < 48; gx += 7) R(gx, 10, 1, 26, '#12302a');
+  for (let gy = 10; gy < 36; gy += 6) R(4, gy, 44, 1, '#12302a');
+  MAP.forEach((row, j) => [...row].forEach((c, i) => c === '#' && R(6 + i, 14 + j, 1, 1, '#21503f')));
+  faint(0.35, () => R(4 + ((t / 40) % 44), 10, 2, 26, '#5dffb0'));
+  [
+    [14, 16],
+    [30, 15],
+    [38, 19],
+    [24, 22],
+    [41, 25],
+  ].forEach(([mx, my], i) => (Math.floor(t / 400) + i) % 3 && R(mx, my, 2, 2, i === 2 ? '#ff5964' : '#ffb347'));
+  // the radar scope: rings, a sweeping line with a fading trail, a blip it lights up
+  const cx = 15,
+    cy = 63,
+    r = 10,
+    sw = t / 900;
+  R(cx - r - 1, cy - r - 1, r * 2 + 3, r * 2 + 3, '#0a0f0d');
+  for (let a = 0; a < 6.28; a += 0.08) {
+    R(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1, '#1f4a3c');
+    R(Math.round(cx + Math.cos(a) * r * 0.5), Math.round(cy + Math.sin(a) * r * 0.5), 1, 1, '#163a31');
+  }
+  for (let k = 0; k < 6; k++)
+    faint(0.5 - k * 0.08, () => {
+      const a = sw - k * 0.12;
+      for (let d = 1; d < r; d++) R(Math.round(cx + Math.cos(a) * d), Math.round(cy + Math.sin(a) * d), 1, 1, '#5dffb0');
+    });
+  const blip = (sw % 6.283) - 0.9;
+  if (blip > 0 && blip < 1.6) R(cx + 5, cy + 4, 2, 2, '#ffb347');
+  // the console under it, buttons blinking
+  R(30, 66, 22, 10, '#0d1210');
+  for (let i = 0; i < 12; i++) if ((i * 7 + Math.floor(t / 300)) % 5) R(32 + (i % 6) * 3, 68 + Math.floor(i / 6) * 4, 2, 2, LIT[i % 4]);
+  // someone walking past behind him, every so often
+  const walk = (t / 1000) % 11;
+  if (walk < 4) {
+    const wx = 165 - walk * 22,
+      step = Math.floor(t / 180) % 2;
+    R(wx, 30, 7, 7, '#0e1311');
+    R(wx - 2, 37, 11, 24, '#0e1311');
+    R(wx - 1 + step * 3, 61, 3, 16, '#0e1311');
+    R(wx + 5 - step * 3, 61, 3, 16, '#0e1311');
+  }
+  // two monitors on the right: scrolling text, an orbit plot
+  R(111, 9, 44, 22, '#0a0f0d');
+  R(112, 10, 42, 20, '#0c1c17');
+  for (let i = 0; i < 6; i++) {
+    const row = Math.floor(t / 350) + i;
+    R(114, 11 + i * 3, 8 + ((row * 37) % 26), 1, i === 5 ? '#5dffb0' : '#2f7a5c');
+  }
+  R(111, 33, 44, 18, '#0a0f0d');
+  R(112, 34, 42, 16, '#0c1c17');
+  for (let a = 0; a < 6.28; a += 0.12) R(Math.round(133 + Math.cos(a) * 12), Math.round(42 + Math.sin(a) * 6), 1, 1, '#1f4a3c');
+  R(132, 41, 3, 3, '#3f6fd0');
+  for (let k = 0; k < 5; k++) {
+    const a = t / 1500 + k * 1.25;
+    R(Math.round(133 + Math.cos(a) * 12), Math.round(42 + Math.sin(a) * 6), 1, 1, '#e6e7e4');
+  }
+  // the wall clock, on Zulu time
+  R(113, 56, 40, 9, '#0a0f0d');
+  const now = new Date(),
+    hm = String(now.getUTCHours()).padStart(2, '0') + String(now.getUTCMinutes()).padStart(2, '0');
+  [...hm].forEach((n, i) => {
+    for (let k = 0; k < 15; k++)
+      if (DIGITS[+n][k] === '1') R(116 + i * 8 + (i > 1 ? 3 : 0) + (k % 3), 58 + Math.floor(k / 3), 1, 1, '#ff5964');
+  });
+  if (Math.floor(t / 500) % 2) {
+    R(130, 59, 1, 1, '#ff5964');
+    R(130, 61, 1, 1, '#ff5964');
+  }
+  // the alert beacon, turning, and its light swinging across the wall
+  const turn = (t / 600) % 1;
+  R(149, 6, 7, 5, '#3a0f12');
+  R(150, 6, 5, 4, turn < 0.5 ? '#ff5964' : '#7a1d24');
+  faint(0.07, () => R(160 - turn * 200 - 18, 6, 36, 72, '#ff5964'));
+  // the floor, and the corners darker
+  R(0, 78, 160, 22, '#0f1411');
+  faint(0.25, () => {
+    R(0, 0, 6, 100, '#000');
+    R(154, 0, 6, 100, '#000');
+  });
 }
 // the webcam look over the frame: scanlines and a little static
 export function webcam(x) {
