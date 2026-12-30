@@ -1,5 +1,6 @@
 import { balance, COIN, spend } from './credits.js';
 import { activeEvent, eventDue, eventHeld, eventIncoming } from './events/core.js';
+import { noteGroundFix } from './progress.js';
 import { state } from './state.js';
 import { UPLINK_STATIONS } from './stations.js';
 
@@ -108,6 +109,7 @@ const priceFix = i =>
 function fix(issue) {
   if (balance() < price(issue)) return;
   spend(price(issue));
+  noteGroundFix();
   state.offlineStations.delete(issue.inc[0]);
   remove(issue);
 }

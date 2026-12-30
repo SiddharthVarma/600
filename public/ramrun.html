@@ -1,0 +1,410 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ram Run</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:crosshair;touch-action:none}
+canvas{position:fixed;inset:0;width:100vw;height:100vh}
+#lo{image-rendering:pixelated}
+</style></head><body>
+<canvas id="lo"></canvas><canvas id="hud"></canvas>
+<script>
+// The endgame's ram run (events/aliens.js opens it full screen in wave 3): fly 4 satellites, one at a time, into the
+// cube's 4 glowing weak points, dodging its missiles; it tells the page 'ram-done' once all 4 are down. Steer with the
+// mouse, the arrow keys or a finger. Everything is drawn at low resolution and scaled up, so it reads as pixel art.
+// The world is real 3D: the cube is ray-cast per pixel (so it foreshortens correctly as you close in), the Earth below
+// is a curved horizon with clouds scrolling past, and missiles fly in 3D toward you. The camera rides just behind and
+// above the satellite, like a camera strapped to an eagle.
+const Q = new URLSearchParams(location.search), AUTO = Q.has('auto');
+const W = 384, H = Math.round(W * innerHeight / innerWidth), HY = Math.round(H * 0.42), F = 240;
+const lo = document.getElementById('lo'); lo.width = W; lo.height = H; const g = lo.getContext('2d'); g.imageSmoothingEnabled = false;
+const hud = document.getElementById('hud'); let hx, KX, KY;
+const fit = () => { hud.width = innerWidth * devicePixelRatio; hud.height = innerHeight * devicePixelRatio; hx = hud.getContext('2d'); hx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); KX = innerWidth / W; KY = innerHeight / H; };
+fit(); addEventListener('resize', fit);
+
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const BY = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; };
+const clamp = (v, a = -1, b = 1) => Math.max(a, Math.min(b, v));
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+// --- the cube's faces, greebled into textures once
+const PAL = ['#0b0c0e', '#17191d', '#24272d', '#353941', '#4a4f58', '#646a74', '#848a94'].map(hex);
+const RED = hex('#ff5964'), AMBER = hex('#ffb347'), TS = 256;
+const tone = (s, gx, gy) => PAL[Math.floor(clamp(s + (BY[gy & 3][gx & 3] / 16 - 0.5) * 0.14, 0, 0.999) * (PAL.length - 1))];
+const greeble = (u, v, h) => {
+  let s = 0; if (u < 0.07 || v < 0.07) s -= 0.3; else if (u < 0.14 || v < 0.14) s += 0.1;
+  if (h < 0.18) { if (Math.floor(v * 8) % 2 === 0 && u > 0.2 && u < 0.8) s -= 0.22; }
+  else if (h < 0.3) { if (Math.abs(u - 0.5) < 0.1) s += 0.2; else if (Math.abs(u - 0.5) < 0.16) s -= 0.2; }
+  else if (h < 0.42) { if (u > 0.3 && u < 0.7 && v > 0.3 && v < 0.7) s -= 0.3; }
+  else if (h < 0.52) { if (u > 0.22 && u < 0.62 && v > 0.25 && v < 0.75) s += 0.16; }
+  else if (h < 0.57 && Math.abs(u - 0.5) < 0.1 && Math.abs(v - 0.5) < 0.1) return 'red';
+  else if (h < 0.63 && v > 0.4 && v < 0.6 && Math.floor(u * 6) % 2 === 0 && u > 0.1 && u < 0.9) return 'window';
+  return s;
+};
+const WEAK = [{ u: 0.27, v: 0.3 }, { u: 0.73, v: 0.34 }, { u: 0.4, v: 0.72 }, { u: 0.78, v: 0.76 }];
+function makeFace(fi, front) {
+  const c = document.createElement('canvas'); c.width = c.height = TS; const x = c.getContext('2d'), im = x.createImageData(TS, TS), d = im.data;
+  for (let ty = 0; ty < TS; ty++) for (let tx = 0; tx < TS; tx++) {
+    const u = (tx + 0.5) / TS, v = (ty + 0.5) / TS, N = 14, pu = u * N, pv = v * N, cu = Math.floor(pu), cv = Math.floor(pv);
+    let su = pu - cu, sv = pv - cv, h = hash(fi * 100 + cu, cv);
+    if (hash(cu * 3 + fi, cv * 5) < 0.4) { h = hash(cu * 2 + Math.floor(su * 2), cv * 2 + Math.floor(sv * 2) + fi * 50); su = (su * 2) % 1; sv = (sv * 2) % 1; }
+    let gg = greeble(su, sv, h), col, em = 0;
+    const row = Math.floor(v * 11), rv = (v * 11) % 1;
+    if (hash(row, fi + 9) < 0.35 && rv > 0.42 && rv < 0.58) gg = rv < 0.47 ? 0.22 : rv > 0.53 ? -0.2 : 0.08;
+    const hu = Math.floor(u * 6), hv = Math.floor(v * 8);
+    if (!front && hash(hu + fi, hv * 3) < 0.08 && (u * 6) % 1 > 0.15 && (u * 6) % 1 < 0.85 && (v * 8) % 1 > 0.25 && (v * 8) % 1 < 0.75) gg = (v * 8) % 1 > 0.66 ? 'red' : -0.6;
+    if (gg === 'red') { col = RED; em = 1; } else if (gg === 'window') { col = AMBER; em = 1; }
+    else if ((su < 0.05 || sv < 0.05) && hash(cu + fi * 7, cv * 3) < 0.12) { col = RED; em = 1; }
+    else col = tone(0.5 + gg + (u < 0.008 || v < 0.008 || u > 0.992 || v > 0.992 ? 0.35 : 0), tx, ty);
+    const k = (ty * TS + tx) * 4; d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; d[k + 3] = em ? 254 : 255;
+  }
+  x.putImageData(im, 0, 0);
+  if (front) {
+    // hazard-striped hatches round each weak point, and the bumper stickers
+    for (const w of WEAK) { const cx = w.u * TS, cy = w.v * TS, r = 14;
+      for (let k = -r; k < r; k += 3) { x.fillStyle = (Math.floor((k + r) / 3) % 2) ? '#1a1a1a' : '#e0b030'; x.fillRect(cx + k, cy - r, 3, 2); x.fillRect(cx + k, cy + r - 2, 3, 2); x.fillRect(cx - r, cy + k, 2, 3); x.fillRect(cx + r - 2, cy + k, 2, 3); }
+      x.fillStyle = '#060708'; x.fillRect(cx - r + 2, cy - r + 2, 2 * r - 4, 2 * r - 4); }
+    const sticker = (u, v, text, bg, fg, rot) => { x.save(); x.translate(u * TS, v * TS); x.rotate(rot); x.font = 'bold 7px Menlo, monospace'; const tw = x.measureText(text).width + 6;
+      x.fillStyle = 'rgba(0,0,0,.5)'; x.fillRect(-tw / 2 + 1, -5, tw, 11); x.fillStyle = bg; x.fillRect(-tw / 2, -6, tw, 11); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 0, 0); x.restore(); };
+    sticker(0.5, 0.1, 'MY OTHER CAR IS A DEATH STAR', '#f4f1e6', '#1a1a1a', -0.03);
+    sticker(0.24, 0.52, 'HONK IF YOU WANT PROBING', '#ffd166', '#2a1d05', 0.04);
+    sticker(0.66, 0.56, 'GREY LIVES MATTER', '#ffffff', '#c22f3a', -0.04);
+    sticker(0.27, 0.92, 'I ♥ EARTH (FOR DINNER)', '#ff5964', '#ffffff', 0.03);
+  }
+  const data = x.getImageData(0, 0, TS, TS).data;
+  if (front) for (const w of WEAK) paintCore(data, w);
+  return data;
+}
+// the glowing core of a weak point: emissive, with a grille across it
+function paintCore(d, w) {
+  const cx = Math.round(w.u * TS), cy = Math.round(w.v * TS);
+  for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) {
+    const r = Math.hypot(x, y); if (r > 9) continue; const k = ((cy + y) * TS + cx + x) * 4;
+    const c = y % 3 === 0 ? hex('#3a0d10') : r < 3.5 ? hex('#fff1b8') : r < 6 ? hex('#ffb347') : hex('#ff5964');
+    d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = 254;
+  }
+}
+// a destroyed weak point: a charred hole with embers
+function paintDead(d, w) {
+  const cx = Math.round(w.u * TS), cy = Math.round(w.v * TS);
+  for (let y = -20; y <= 20; y++) for (let x = -20; x <= 20; x++) {
+    const r = Math.hypot(x, y) + (hash(x + 40, y + 90) - 0.5) * 5, k = ((cy + y) * TS + cx + x) * 4; if (r > 20) continue;
+    let c, em = 0;
+    if (r < 9) { c = hash(x, y) < 0.14 ? (em = 1, hex(hash(y, x) < 0.5 ? '#ff8a3d' : '#ffd166')) : hex('#050505'); }
+    else if (r < 11) { c = hex('#ff5964'); em = 1; }
+    else if (r < 15) c = (BY[y & 3][x & 3] > 7) ? hex('#1a1410') : hex('#0b0c0e');
+    else c = [d[k] * 0.5, d[k + 1] * 0.5, d[k + 2] * 0.5];
+    d[k] = c[0]; d[k + 1] = c[1]; d[k + 2] = c[2]; d[k + 3] = em ? 254 : 255;
+  }
+}
+const TEX = { front: makeFace(0, true), a: makeFace(1), b: makeFace(2), top: makeFace(3) };
+
+// --- the cube in the world: big, turned so you see its front and right faces
+const Hs = 320, S2 = Hs * 2, YAW = 0.42, CYW = Math.cos(YAW), SYW = Math.sin(YAW), C = { x: 130, y: 60, z: 3000 };
+const toWorld = (lx, ly, lz) => ({ x: C.x + lx * CYW + lz * SYW, y: C.y + ly, z: C.z - lx * SYW + lz * CYW });
+const L = (() => { const v = [-0.45, 0.6, -0.65], m = Math.hypot(...v); return v.map(a => a / m); })();
+const faceLight = (nx, ny, nz) => { const wx = nx * CYW + nz * SYW, wz = -nx * SYW + nz * CYW; return 0.32 + 0.85 * Math.max(0, wx * L[0] + ny * L[1] + wz * L[2]); };
+const LF = { f: faceLight(0, 0, -1), b: faceLight(0, 0, 1), xp: faceLight(1, 0, 0), xn: faceLight(-1, 0, 0), yp: faceLight(0, 1, 0), yn: faceLight(0, -1, 0) };
+for (const w of WEAK) { w.p = toWorld((w.u - 0.5) * S2, (0.5 - w.v) * S2, -Hs); w.dead = false; }
+
+// --- the satellite in the foreground: the back of its gold-foil bus, an ion engine, two long solar wings
+const SAT = (() => {
+  const c = document.createElement('canvas'); c.width = 440; c.height = 90; const x = c.getContext('2d'), cx = 220, cy = 52;
+  const px = (X, Y, col) => { x.fillStyle = typeof col === 'string' ? col : `rgb(${col.map(Math.round).join(',')})`; x.fillRect(X, Y, 1, 1); };
+  for (const sd of [-1, 1]) for (let X = 20; X <= 214; X++) {
+    const s = (X - 20) / 194, near = cy + 3 - 7 * s, far = cy - 9 - 7 * s;
+    for (let Y = Math.floor(far); Y <= Math.ceil(near); Y++) {
+      const v = (Y - far) / (near - far); if (v < 0 || v > 1) continue;
+      const cu = (s * 26) % 1, cv = (v * 3) % 1, gx = cx + sd * X;
+      let col = hex('#1c2f63');
+      if (cu < 0.1 || cv < 0.12) col = hex('#2e4c94');
+      const glint = Math.abs((s * 3 + v * 0.8) % 1 - 0.5); if (glint < 0.06) col = mix(col, hex('#7b9be0'), 0.6);
+      if (BY[Y & 3][gx & 3] > 12) col = mix(col, [0, 0, 0], 0.25);
+      if (s < 0.012 || s > 0.99 || v < 0.1 || v > 0.9) col = v > 0.9 ? hex('#646a74') : hex('#9aa0a8');
+      px(gx, Y, col);
+    }
+  }
+  for (const sd of [-1, 1]) for (let X = 15; X < 21; X++) { px(cx + sd * X, cy - 3, '#9aa0a8'); px(cx + sd * X, cy - 2, '#4a4f58'); }
+  const GOLD = ['#6b4a12', '#9a6b1c', '#c9952a', '#e8bb4a', '#f7dc8a'].map(hex);
+  for (let Y = cy - 17; Y <= cy + 10; Y++) for (let X = -15; X <= 15; X++) {
+    const top = Y < cy - 10; if (top && Math.abs(X) > 15 - (cy - 10 - Y) * 0.6) continue;
+    let n = vn((X + 40) / 3, (Y + 40) / 2.5) * 0.7 + hash(X + 99, Y) * 0.3, t = (top ? 0.75 : 0.45) + (n - 0.5) * 0.6;
+    if (!top && X > 9) t -= 0.18; if (!top && Y > cy + 7) t -= 0.15;
+    px(cx + X, Y, GOLD[Math.floor(clamp(t, 0, 0.999) * GOLD.length)]);
+  }
+  for (let Y = -5; Y <= 5; Y++) for (let X = -7; X <= 7; X++) { const r = Math.hypot(X / 7, Y / 5); if (r > 1) continue; px(cx + X, cy + 1 + Y, r > 0.75 ? '#848a94' : r > 0.55 ? '#24272d' : '#0b0c0e'); }
+  for (let Y = cy - 34; Y < cy - 16; Y++) px(cx + 9, Y, '#9aa0a8');
+  for (let X = -4; X <= 4; X++) { px(cx + 9 + X, cy - 35 + Math.round(X * X / 6), '#c8ccd2'); }
+  return { c, cx, cy };
+})();
+
+// --- state
+const NAMES = ['SAT-214', 'SAT-087', 'SAT-342', 'SAT-155', 'SAT-501', 'SAT-019', 'SAT-276', 'SAT-433', 'SAT-368', 'SAT-120'];
+const SPEED = 300, VMAX = 200, MSPEED = 360;
+let P = { x: 0, y: 0, z: 0 }, V = { x: 0, y: 0 }, missiles = [], debris = [], dust = [], state = 'intro', st = 0, hits = 0, lost = 0, satIdx = 0;
+let shake = 0, cause = '', hitW = null, hitCam = null, mtimer = 0, mouse = null, keys = {}, total = 0, firstFly = true;
+const newDust = any => ({ x: P.x + (Math.random() - 0.5) * 1600, y: P.y + (Math.random() - 0.5) * 900, z: P.z + (any ? 80 + Math.random() * 1500 : 1300 + Math.random() * 300) });
+// seamless (the game): no low-res main screen of its own. The page holds on the first chase frame until the game's zoom
+// has opened onto it (a 'ram-go' message); each ram after starts straight in the chase view, with its title over it; the
+// last hit stays on screen, and the game zooms back out from it
+const SEAMLESS = Q.has('seamless');
+let held = SEAMLESS, flash = !SEAMLESS, doneSent = false;
+const startFly = () => { state = 'fly'; st = 0; P = { x: 0, y: 0, z: 0 }; V = { x: 0, y: 0 }; missiles = []; mtimer = SEAMLESS ? 2.6 : 1.3; dust = Array.from({ length: 80 }, () => newDust(true)); };
+const startIntro = () => { if (SEAMLESS) { flash = true; startFly(); } else { state = 'intro'; st = 0; } };
+const loseSat = why => { state = 'lost'; st = 0; cause = why; lost++; satIdx++; };
+if (SEAMLESS) startFly();
+addEventListener('message', e => { if (e.data?.type === 'ram-go') { held = false; last = performance.now(); } });
+addEventListener('mousemove', e => { mouse = [e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1]; });
+// phones: steer with a finger, the same way (where it is on the screen sets the direction)
+const touchAim = e => { const t = e.touches[0]; if (t) mouse = [t.clientX / innerWidth * 2 - 1, t.clientY / innerHeight * 2 - 1]; e.preventDefault(); };
+addEventListener('touchstart', touchAim, { passive: false });
+addEventListener('touchmove', touchAim, { passive: false });
+addEventListener('touchend', () => { mouse = null; });
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = 1; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = 0; });
+addEventListener('click', () => { if (state === 'done' && st > 1 && parent === window) { hits = 0; lost = 0; satIdx = 0; for (const w of WEAK) w.dead = false; TEX.front = makeFace(0, true); startIntro(); } });
+
+// --- projection: a world point to the low-res screen, from a camera that can roll
+let cam = { x: 0, y: 22, z: -70 }, roll = 0, cr = 1, sr = 0;
+const proj = (wx, wy, wz) => { const x = wx - cam.x, y = wy - cam.y, z = wz - cam.z; if (z < 4) return null; const rx = x * cr + y * sr, ry = -x * sr + y * cr; return [W / 2 + rx * F / z, HY - ry * F / z, z]; };
+
+// --- the world: Earth below, stars, and the ray-cast cube
+const buf = g.createImageData(W, H), D = buf.data;
+const OCEAN = hex('#1d4596'), DEEP = hex('#153473'), LAND = hex('#3f8c4a'), CLOUD = hex('#e6ecf5'), HAZE = hex('#86b6ff'), GLOW = hex('#4fa3ff');
+function renderWorld() {
+  cr = Math.cos(roll); sr = Math.sin(roll);
+  const ox = cam.x - C.x, oy = cam.y - C.y, oz = cam.z - C.z, lox = ox * CYW - oz * SYW, loy = oy, loz = ox * SYW + oz * CYW;
+  const dip = 0.16 + (cam.y - 22) * 0.00012;
+  // the cube's screen bounds, to skip ray tests elsewhere
+  let x0 = W, x1 = 0, y0 = H, y1 = 0, behind = false;
+  for (let k = 0; k < 8; k++) { const w = toWorld(k & 1 ? Hs : -Hs, k & 2 ? Hs : -Hs, k & 4 ? Hs : -Hs), p = proj(w.x, w.y, w.z); if (!p) { behind = true; break; } x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+  if (behind) { x0 = 0; x1 = W; y0 = 0; y1 = H; }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const k = (j * W + i) * 4, dcx = (i + 0.5 - W / 2) / F, dcy = (HY - j - 0.5) / F, dx = dcx * cr - dcy * sr, dy = dcx * sr + dcy * cr;
+    if (i >= x0 - 1 && i <= x1 + 1 && j >= y0 - 1 && j <= y1 + 1) {
+      const ldx = dx * CYW - SYW, ldy = dy, ldz = dx * SYW + CYW;
+      let tmin = -1e9, tmax = 1e9, ax = -1, sg = 0, t1, t2, s;
+      t1 = (-Hs - lox) / ldx; t2 = (Hs - lox) / ldx; s = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; s = 1; } if (t1 > tmin) { tmin = t1; ax = 0; sg = s; } if (t2 < tmax) tmax = t2;
+      if (ldy !== 0) { t1 = (-Hs - loy) / ldy; t2 = (Hs - loy) / ldy; s = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; s = 1; } if (t1 > tmin) { tmin = t1; ax = 1; sg = s; } if (t2 < tmax) tmax = t2; }
+      else if (Math.abs(loy) > Hs) tmax = -1;
+      t1 = (-Hs - loz) / ldz; t2 = (Hs - loz) / ldz; s = -1; if (t1 > t2) { const q = t1; t1 = t2; t2 = q; s = 1; } if (t1 > tmin) { tmin = t1; ax = 2; sg = s; } if (t2 < tmax) tmax = t2;
+      if (tmin <= tmax && tmin > 0) {
+        const hx = lox + ldx * tmin, hy = loy + ldy * tmin, hz = loz + ldz * tmin;
+        let u, v, tex, lf;
+        if (ax === 2 && sg < 0) { u = (hx + Hs) / S2; v = (Hs - hy) / S2; tex = TEX.front; lf = LF.f; }
+        else if (ax === 2) { u = (Hs - hx) / S2; v = (Hs - hy) / S2; tex = TEX.b; lf = LF.b; }
+        else if (ax === 0 && sg > 0) { u = (hz + Hs) / S2; v = (Hs - hy) / S2; tex = TEX.a; lf = LF.xp; }
+        else if (ax === 0) { u = (Hs - hz) / S2; v = (Hs - hy) / S2; tex = TEX.b; lf = LF.xn; }
+        else if (sg > 0) { u = (hx + Hs) / S2; v = (Hs - hz) / S2; tex = TEX.top; lf = LF.yp; }
+        else { u = (hx + Hs) / S2; v = (hz + Hs) / S2; tex = TEX.a; lf = LF.yn; }
+        const tk = (Math.min(TS - 1, Math.max(0, v * TS | 0)) * TS + Math.min(TS - 1, Math.max(0, u * TS | 0))) * 4;
+        if (tex[tk + 3] === 254) { D[k] = tex[tk]; D[k + 1] = tex[tk + 1]; D[k + 2] = tex[tk + 2]; }
+        else { D[k] = Math.min(255, tex[tk] * lf); D[k + 1] = Math.min(255, tex[tk + 1] * lf); D[k + 2] = Math.min(255, tex[tk + 2] * lf * 1.04); }
+        D[k + 3] = 255; continue;
+      }
+    }
+    const dyH = -dip - 0.2 * dx * dx;
+    let c;
+    if (dy < dyH) {
+      // the Earth: ground coordinates from the ray, scrolled as you fly forward
+      const dd = dyH - dy, gz = 1 / (dd + 0.004), gx = dx * gz, X = gx * 0.45 + cam.x * 0.0004, Z = gz * 0.45 + cam.z * 0.0011;
+      const n = vn(X, Z) * 0.65 + vn(X * 2.7, Z * 2.7) * 0.35, cl = vn(X * 1.6 + 40, Z * 1.6) * 0.6 + vn(X * 4.1, Z * 4.1 + 9) * 0.4;
+      c = n > 0.63 ? LAND : n > 0.45 ? OCEAN : DEEP;
+      if (cl > 0.6) c = CLOUD; else if (cl > 0.56 && BY[j & 3][i & 3] > 6) c = CLOUD;
+      const t = Math.min(1, dd / 0.2), sh = 0.82 + 0.18 * t + (BY[j & 3][i & 3] / 16 - 0.5) * 0.06;
+      c = mix(c, HAZE, (1 - t) * (1 - t) * 0.85); c = [c[0] * sh, c[1] * sh, c[2] * sh];
+    } else {
+      const a = dy - dyH; c = [3, 4, 7];
+      if (a < 0.05) c = mix(c, GLOW, Math.pow(1 - a / 0.05, 2) * 0.8);
+      if (a < 0.006) c = mix(c, [200, 225, 255], 0.6);
+      if (a > 0.03 && hash(Math.floor(dx * 260), Math.floor(dy * 260)) > 0.9955) { const b = 120 + hash(Math.floor(dy * 260), 3) * 135; c = [b, b, b + 10]; }
+    }
+    D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = 255;
+  }
+}
+// a pixel fireball, written straight into the frame
+function fireball(sx, sy, r, t) {
+  for (let y = Math.max(0, sy - r | 0); y < Math.min(H, sy + r + 1); y++) for (let x = Math.max(0, sx - r | 0); x < Math.min(W, sx + r + 1); x++) {
+    const d = Math.hypot(x - sx, y - sy) / r + (hash(x + Math.floor(t * 12) * 7, y) - 0.5) * 0.18; if (d > 1) continue;
+    const e = d + t * 0.5, k = (y * W + x) * 4;
+    const c = e < 0.35 ? [255, 247, 214] : e < 0.6 ? [255, 209, 102] : e < 0.82 ? [255, 138, 61] : e < 1.05 ? [255, 89, 100] : e < 1.3 ? [70, 40, 38] : null;
+    if (!c || (e > 1.05 && BY[y & 3][x & 3] > 8)) continue; D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2];
+  }
+}
+const dot = (x, y, s, col) => { g.fillStyle = col; g.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); };
+const pixLine = (a, b, col) => { const n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]))); g.fillStyle = col; for (let s = 0; s <= n; s++) { const t = n ? s / n : 0; g.fillRect(Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), 1, 1); } };
+
+// --- the main view, for the intro (zooming into the satellite) and the ending
+const STARS = Array.from({ length: 140 }, (_, k) => [hash(k, 1) * W, hash(k, 2) * H, hash(k, 3)]);
+function drawMain(zoom, fx, fy, sel, t) {
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#030406'; g.fillRect(0, 0, W, H);
+  for (const [x, y, b] of STARS) dot(x, y, 1, `rgba(220,225,235,${0.2 + b * 0.5})`);
+  g.setTransform(zoom, 0, 0, zoom, fx - fx * zoom, fy - fy * zoom);
+  const E = [W * 0.4, H * 0.5];
+  const halo = g.createRadialGradient(W * 1.05, H / 2, 10, W * 1.05, H / 2, H * 0.9); halo.addColorStop(0, '#ff596430'); halo.addColorStop(1, '#ff596400'); g.fillStyle = halo; g.fillRect(0, 0, W, H);
+  for (let k = 0; k < 7; k++) { const r = 24 + k * 9, n = Math.round(2 * Math.PI * r / 5); for (let i = 0; i < n; i++) { const a = i / n * 6.283 + t * (0.05 + k * 0.012); dot(E[0] + r * Math.cos(a), E[1] + r * Math.sin(a), 1, 'rgba(235,238,245,.6)'); } }
+  for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) { if (x * x + y * y > 100) continue; dot(E[0] + x, E[1] + y, 1, vn((x + 20) / 4, (y + 20) / 4) > 0.6 ? '#3fae4a' : '#3a5bd0'); }
+  // the cube, glimpsed at the right edge as in the game
+  const S = H * 0.62, CX = W + S * 0.38, CY = H / 2, at = (o, a, b, u, v) => [CX + (o[0] + u * a[0] + v * b[0]) * S, CY + (o[1] + u * a[1] + v * b[1]) * S];
+  const FC = [[[0, -1], [-0.866, 0.5], [0.866, 0.5], '#353941'], [[-0.866, -0.5], [0.866, 0.5], [0, 1], '#24272d'], [[0, 0], [0.866, -0.5], [0, 1], '#17191d']];
+  for (const [o, a, b, col] of FC) { g.fillStyle = col; g.beginPath(); for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) g.lineTo(...at(o, a, b, u, v)); g.fill(); }
+  for (let k = 0; k < 160; k++) { const [x, y] = at(FC[1][0], FC[1][1], FC[1][2], hash(k, 5), hash(k, 6)); dot(x, y, 1, hash(k, 7) < 0.5 ? '#ff5964' : '#ffb347'); }
+  // fires where weak points were destroyed
+  WEAK.forEach((w, i) => { if (!w.dead) return; const [x, y] = at(FC[1][0], FC[1][1], FC[1][2], 0.15 + i * 0.12, 0.25 + i * 0.18);
+    for (let s = 0; s < 6; s++) dot(x + (hash(s, Math.floor(t * 10)) - 0.5) * 4, y - hash(Math.floor(t * 10), s) * 5, 2, s % 2 ? '#ffd166' : '#ff8a3d');
+    for (let s = 0; s < 5; s++) dot(x - s * 2 - (t * 6 % 2), y - 4 - s * 3, 2, `rgba(90,90,96,${0.5 - s * 0.08})`); });
+  // missiles crossing toward the rings
+  for (let k = 0; k < 3; k++) { const p = (t * 0.25 + k * 0.33) % 1, a0 = [W * 0.82, H * (0.3 + k * 0.2)], a1 = [E[0] + 70 * Math.cos(-0.5 + k * 0.5), E[1] + 70 * Math.sin(-0.5 + k * 0.5)];
+    for (let s = 0; s < 12; s++) { const q = p - s * 0.012; if (q < 0) break; dot(a0[0] + (a1[0] - a0[0]) * q, a0[1] + (a1[1] - a0[1]) * q, 1, s ? `rgba(160,165,175,${0.6 - s * 0.05})` : '#ff5964'); } }
+  if (sel) { g.fillStyle = '#2e4c94'; g.fillRect(sel[0] - 4, sel[1] - 0.5, 8, 1); g.fillStyle = '#e8bb4a'; g.fillRect(sel[0] - 1, sel[1] - 1, 2, 2); }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  return E;
+}
+const selPos = () => { const r = 24 + 6 * 9, a = -0.55 + (satIdx % 5) * 0.27; return [W * 0.4 + r * Math.cos(a), H * 0.5 + r * Math.sin(a)]; };
+
+// --- update
+function update(dt) {
+  if (held) return;
+  st += dt; total += dt; shake = Math.max(0, shake - dt * 1.5);
+  if (state === 'intro' && st > 2.1) startFly();
+  if (SEAMLESS && state === 'hit' && hits >= WEAK.length) { if (st > 2.2 && !doneSent) { doneSent = true; parent.postMessage({ type: 'ram-done', lost }, '*'); } }
+  else if (state === 'hit' && st > 2.8) { if (hits >= WEAK.length) { state = 'done'; st = 0; if (parent !== window) parent.postMessage({ type: 'ram-done', lost }, '*'); } else startIntro(); }
+  if (state === 'lost' && st > 1.9) startIntro();
+  for (const d of debris) { d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.life -= dt; }
+  debris = debris.filter(d => d.life > 0);
+  if (state !== 'fly') return;
+  let ix = 0, iy = 0;
+  if (AUTO) { const w = WEAK.find(w => !w.dead); ix = clamp((w.p.x - P.x) / 120); iy = clamp((w.p.y - P.y) / 120); }
+  else {
+    if (mouse) { ix = clamp(mouse[0] * 1.6); iy = clamp(-mouse[1] * 1.6); }
+    if (keys.arrowleft || keys.a) ix = -1; if (keys.arrowright || keys.d) ix = 1; if (keys.arrowup || keys.w) iy = 1; if (keys.arrowdown || keys.s) iy = -1;
+  }
+  V.x += (ix * VMAX - V.x) * Math.min(1, dt * 3); V.y += (iy * VMAX - V.y) * Math.min(1, dt * 3);
+  P.x = clamp(P.x + V.x * dt, -900, 900); P.y = clamp(P.y + V.y * dt, -450, 700); P.z += SPEED * dt;
+  roll += (-V.x / VMAX * 0.3 - roll) * Math.min(1, dt * 4);
+  for (const d of dust) if (d.z < P.z - 60) Object.assign(d, newDust(false));
+  // turrets fire from the top edge and the right face while you're still out of range
+  mtimer -= dt;
+  const rx = P.x - C.x, rz = P.z - C.z, plx = rx * CYW - rz * SYW, plz = rx * SYW + rz * CYW, ply = P.y - C.y;
+  if (mtimer < 0 && plz < -Hs - 500) {
+    mtimer = 0.75 + Math.random() * 0.5;
+    const o = Math.random() < 0.6 ? toWorld((Math.random() * 2 - 1) * Hs * 0.9, Hs + 8, -Hs - 8) : toWorld(Hs + 8, (Math.random() * 2 - 1) * Hs * 0.8, (Math.random() * 2 - 1) * Hs * 0.8);
+    const tau = Math.hypot(P.x - o.x, P.y - o.y, P.z - o.z) / (MSPEED + SPEED), aim = [P.x + V.x * tau * 0.5 - o.x, P.y + V.y * tau * 0.5 - o.y, P.z + SPEED * tau - o.z], m = Math.hypot(...aim);
+    missiles.push({ ...o, vx: aim[0] / m * MSPEED, vy: aim[1] / m * MSPEED, vz: aim[2] / m * MSPEED, hist: [], ht: 0, age: 0 });
+  }
+  for (const m of missiles) {
+    const to = [P.x - m.x, P.y - m.y, P.z - m.z], d = Math.hypot(...to), k = Math.min(1, dt * 0.5);
+    if (to[2] < 0) { m.vx += 0; } else { m.vx += (to[0] / d * MSPEED - m.vx) * k; m.vy += (to[1] / d * MSPEED - m.vy) * k; m.vz += (to[2] / d * MSPEED - m.vz) * k; }
+    m.x += m.vx * dt; m.y += m.vy * dt; m.z += m.vz * dt; m.age += dt; m.ht += dt;
+    if (m.ht > 0.035) { m.ht = 0; m.hist.push([m.x, m.y, m.z]); if (m.hist.length > 45) m.hist.shift(); }
+    if (d < 70 && !m.whoosh) { m.whoosh = true; shake = 0.5; }
+    if (d < 20 && !AUTO) { loseSat('HIT BY A MISSILE'); return; }
+  }
+  missiles = missiles.filter(m => m.z > P.z - 200 && m.age < 9);
+  // ramming: did we go in through the front face, on a weak point?
+  if (Math.abs(plx) < Hs && Math.abs(ply) < Hs && Math.abs(plz) < Hs) {
+    const pens = [[plz + Hs, 'front'], [Hs - plx, 'side'], [plx + Hs, 'side'], [Hs - ply, 'side'], [ply + Hs, 'side']].sort((a, b) => a[0] - b[0]);
+    if (pens[0][1] === 'front') {
+      const u = (plx + Hs) / S2, v = (Hs - ply) / S2, w = WEAK.find(w => !w.dead && Math.abs(u - w.u) < 0.08 && Math.abs(v - w.v) < 0.08);
+      if (w) { state = 'hit'; st = 0; hitW = w; hits++; satIdx++; hitCam = { x: P.x, y: P.y + 22, z: P.z - 70 }; shake = 1;
+        for (let k = 0; k < 90; k++) { const a = Math.random() * 6.283, sp = 80 + Math.random() * 380; debris.push({ x: w.p.x, y: w.p.y, z: w.p.z, vx: Math.cos(a) * sp - SYW * 200, vy: Math.sin(a) * sp, vz: -CYW * (100 + Math.random() * 300), life: 1 + Math.random() * 1.6, col: ['#ffd166', '#ff8a3d', '#ff5964', '#9aa0a8', '#5fa8ff', '#e8bb4a'][k % 6] }); }
+        return; }
+    }
+    loseSat('HIT ARMOUR, NOT A WEAK POINT'); return;
+  }
+  if (plz > Hs + 100 || P.z > C.z + 900) loseSat('MISSED THE SHIP');
+}
+
+// --- draw
+function draw() {
+  hx.clearRect(0, 0, innerWidth, innerHeight);
+  const text = (s, x, y, o = {}) => { hx.font = `${o.w || 600} ${o.size || 14}px ui-monospace, Menlo, monospace`; hx.fillStyle = o.col || '#e8eaee'; hx.textAlign = o.align || 'left'; hx.textBaseline = 'top'; hx.fillText(s, x, y); };
+  const brackets = (x, y, r, col, lw = 2) => { hx.strokeStyle = col; hx.lineWidth = lw; const l = r * 0.45; for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { hx.beginPath(); hx.moveTo(x + a * r, y + b * (r - l)); hx.lineTo(x + a * r, y + b * r); hx.lineTo(x + a * (r - l), y + b * r); hx.stroke(); } };
+  const blink = Math.floor(total * 3) % 2 === 0;
+  if (state === 'intro' || state === 'done') {
+    const s0 = selPos(), e = state === 'intro' ? Math.pow(Math.max(0, (st - 0.9) / 1.1), 2) : 0, zoom = 1 + 9 * e;
+    drawMain(zoom, s0[0], s0[1], state === 'intro' ? s0 : null, total);
+    if (state === 'intro') {
+      if (st < 1.2) { brackets(s0[0] * KX, s0[1] * KY, 14, blink ? '#ff5964' : '#ff596466'); text(NAMES[satIdx % NAMES.length], s0[0] * KX + 20, s0[1] * KY - 22, { col: '#ff5964', size: 13 }); }
+      text(`RAM ${hits + 1} OF ${WEAK.length}`, innerWidth / 2, innerHeight * 0.1, { align: 'center', size: 22, w: 700 });
+      text(`Fly ${NAMES[satIdx % NAMES.length]} into one of the ship's glowing weak points.`, innerWidth / 2, innerHeight * 0.1 + 34, { align: 'center', size: 14, col: '#b8bcc4', w: 400 });
+      if (st > 1.85) { hx.fillStyle = `rgba(255,255,255,${(st - 1.85) / 0.25})`; hx.fillRect(0, 0, innerWidth, innerHeight); }
+    } else {
+      text('ALL FOUR WEAK POINTS DOWN', innerWidth / 2, innerHeight * 0.1, { align: 'center', size: 22, w: 700, col: '#ffd166' });
+      text(`It's coming apart. Satellites lost: ${lost}.`, innerWidth / 2, innerHeight * 0.1 + 34, { align: 'center', size: 14, col: '#b8bcc4', w: 400 });
+      if (st > 1 && parent === window) text('click to play again', innerWidth / 2, innerHeight * 0.92, { align: 'center', size: 12, col: '#646a74', w: 400 });
+    }
+    return;
+  }
+  if (state === 'lost') {
+    for (let k = 0; k < D.length; k += 4) { const v = Math.random() * 120; D[k] = v; D[k + 1] = v; D[k + 2] = v + 8; D[k + 3] = 255; }
+    for (let r = 0; r < 6; r++) { const y = Math.random() * H | 0; for (let x = 0; x < W; x++) { const k = (y * W + x) * 4; D[k] = 200; D[k + 1] = 70; D[k + 2] = 80; } }
+    g.putImageData(buf, 0, 0);
+    text('SIGNAL LOST', innerWidth / 2, innerHeight * 0.4, { align: 'center', size: 30, w: 700, col: '#ff5964' });
+    text(`${NAMES[(satIdx - 1) % NAMES.length]} · ${cause}`, innerWidth / 2, innerHeight * 0.4 + 44, { align: 'center', size: 14 });
+    return;
+  }
+  // flying, or watching the hit from just behind
+  if (state === 'fly') { cam = { x: P.x + (Math.random() - 0.5) * shake * 8, y: P.y + 22 + (Math.random() - 0.5) * shake * 8, z: P.z - 70 }; }
+  else { const e = 1 - Math.exp(-st * 2.5); cam = { x: hitCam.x + (Math.random() - 0.5) * shake * 14, y: hitCam.y + 30 * e + (Math.random() - 0.5) * shake * 14, z: hitCam.z - 420 * e }; roll *= 0.9; }
+  renderWorld();
+  if (state === 'hit') { const p = proj(hitW.p.x, hitW.p.y, hitW.p.z); if (p && st < 2.2) fireball(p[0], p[1], Math.min(140, 120 * F / p[2] * (1 - Math.exp(-st * 5))), st); if (st > 0.3 && !hitW.dead) { hitW.dead = true; paintDead(TEX.front, hitW); } }
+  g.putImageData(buf, 0, 0);
+  // weak points pulse
+  g.globalCompositeOperation = 'lighter';
+  for (const w of WEAK) { if (w.dead) continue; const p = proj(w.p.x, w.p.y, w.p.z); if (!p) continue; const r = Math.max(3, 70 * F / p[2]) * (0.85 + 0.15 * Math.sin(total * 6));
+    const gr = g.createRadialGradient(p[0], p[1], 0, p[0], p[1], r); gr.addColorStop(0, 'rgba(255,140,70,.55)'); gr.addColorStop(1, 'rgba(255,89,100,0)'); g.fillStyle = gr; g.fillRect(p[0] - r, p[1] - r, 2 * r, 2 * r); }
+  g.globalCompositeOperation = 'source-over';
+  // dust streaming past
+  if (state === 'fly') for (const d of dust) { const a = proj(d.x, d.y, d.z), b = proj(d.x - V.x * 0.06, d.y - V.y * 0.06, d.z - SPEED * 0.06); if (a && b) pixLine(a, b, `rgba(200,210,230,${Math.min(0.5, 120 / a[2])})`); }
+  // missiles: smoke, exhaust, the body and a glow
+  for (const m of missiles) {
+    m.hist.forEach((h, k) => { const p = proj(...h); if (!p) return; const age = 1 - k / m.hist.length; dot(p[0], p[1], p[2] < 300 ? 2 : 1, `rgba(170,172,180,${0.55 - age * 0.5})`); });
+    const a = proj(m.x, m.y, m.z), b = proj(m.x - m.vx * 0.04, m.y - m.vy * 0.04, m.z - m.vz * 0.04); if (!a) continue;
+    const s = Math.max(1, Math.min(6, 40 / a[2] * 6));
+    if (b) pixLine(a, b, '#ff5964'); dot(a[0], a[1], Math.ceil(s), '#ffffff');
+    g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(a[0], a[1], 0, a[0], a[1], s * 4 + 3); gr.addColorStop(0, 'rgba(255,89,100,.6)'); gr.addColorStop(1, 'rgba(255,89,100,0)'); g.fillStyle = gr; g.fillRect(a[0] - s * 4 - 3, a[1] - s * 4 - 3, s * 8 + 6, s * 8 + 6); g.globalCompositeOperation = 'source-over';
+  }
+  for (const d of debris) { const p = proj(d.x, d.y, d.z); if (p) dot(p[0], p[1], p[2] < 400 ? 2 : 1, d.col); }
+  if (state === 'fly') {
+    // the satellite, steady in the foreground, its engine glowing
+    const sy = HY + 22 * F / 70;
+    g.drawImage(SAT.c, Math.round(W / 2 - SAT.cx), Math.round(sy - SAT.cy));
+    g.globalCompositeOperation = 'lighter'; const fl = 0.7 + Math.random() * 0.3, gr = g.createRadialGradient(W / 2, sy + 1, 0, W / 2, sy + 1, 9 * fl);
+    gr.addColorStop(0, 'rgba(190,235,255,.95)'); gr.addColorStop(0.4, 'rgba(95,180,255,.5)'); gr.addColorStop(1, 'rgba(95,180,255,0)'); g.fillStyle = gr; g.fillRect(W / 2 - 10, sy - 9, 20, 20); g.globalCompositeOperation = 'source-over';
+    if (Math.floor(total * 2) % 2) dot(W / 2 + 9, sy - 36, 1, '#ff5964');
+    if (flash && st < 0.3) { g.fillStyle = `rgba(255,255,255,${1 - st / 0.3})`; g.fillRect(0, 0, W, H); }
+    // HUD: the run, the range, missile warnings, the target and where you'd hit
+    const rx = P.x - C.x, rz = P.z - C.z, plz = rx * SYW + rz * CYW, range = Math.max(0, -plz - Hs);
+    text(`RAM ${hits + 1} OF ${WEAK.length} · ${NAMES[satIdx % NAMES.length]}`, 28, 24, { size: 15, w: 700 });
+    text(`RANGE ${(range / 100).toFixed(1)} km`, 28, 46, { size: 13, col: '#b8bcc4', w: 400 });
+    text('WEAK POINTS', innerWidth - 28, 24, { align: 'right', size: 13, col: '#b8bcc4', w: 400 });
+    WEAK.forEach((w, i) => { const x0 = innerWidth - 28 - (WEAK.length - i) * 22; hx.strokeStyle = '#ff5964'; hx.lineWidth = 2; hx.strokeRect(x0, 46, 14, 14); if (i < hits) { hx.fillStyle = '#ff5964'; hx.fillRect(x0 + 3, 49, 8, 8); } });
+    if (lost) text(`SATELLITES LOST ${lost}`, innerWidth - 28, 70, { align: 'right', size: 12, col: '#ff5964', w: 400 });
+    // seamless: each ram's title over the chase view, while the missiles hold off
+    if (SEAMLESS && st < 2.4) {
+      text(`RAM ${hits + 1} OF ${WEAK.length}`, innerWidth / 2, innerHeight * 0.16, { align: 'center', size: 22, w: 700 });
+      text(`Fly ${NAMES[satIdx % NAMES.length]} into one of the ship's glowing weak points.`, innerWidth / 2, innerHeight * 0.16 + 34, { align: 'center', size: 14, col: '#b8bcc4', w: 400 });
+    }
+    const near = missiles.some(m => m.z - P.z < 900 && m.z > P.z);
+    if (near && blink) text('⚠ MISSILE INBOUND', innerWidth / 2, 24, { align: 'center', size: 15, w: 700, col: '#ff5964' });
+    const live = WEAK.filter(w => !w.dead).map(w => ({ w, p: proj(w.p.x, w.p.y, w.p.z) })).filter(o => o.p);
+    live.sort((a, b) => Math.hypot(a.w.p.x - P.x, a.w.p.y - P.y) - Math.hypot(b.w.p.x - P.x, b.w.p.y - P.y));
+    live.forEach((o, i) => { const r = Math.max(10, 80 * F / o.p[2] * KX); brackets(o.p[0] * KX, o.p[1] * KY, r, i ? '#ff596466' : '#ff5964', i ? 1.5 : 2); if (!i && r < 120) text('WEAK POINT', o.p[0] * KX + r + 6, o.p[1] * KY - 7, { size: 11, col: '#ff5964' }); });
+    const iz = C.z + (-Hs - (P.x - C.x) * SYW) / CYW, ip = proj(P.x, P.y, iz);
+    if (ip && range > 30) { const on = live.length && Math.hypot(live[0].w.p.x - P.x, live[0].w.p.y - P.y) < 0.08 * S2; hx.strokeStyle = on ? '#ffd166' : 'rgba(232,234,238,.75)'; hx.lineWidth = 1.5;
+      const X = ip[0] * KX, Y = ip[1] * KY; hx.beginPath(); hx.arc(X, Y, 9, 0, 7); hx.moveTo(X - 16, Y); hx.lineTo(X - 5, Y); hx.moveTo(X + 5, Y); hx.lineTo(X + 16, Y); hx.moveTo(X, Y - 16); hx.lineTo(X, Y - 5); hx.stroke();
+      if (on) text('ON TARGET', X + 20, Y + 6, { size: 11, col: '#ffd166' }); }
+    if (firstFly && st < 5) text('STEER WITH THE MOUSE OR ARROW KEYS · DODGE THE MISSILES', innerWidth / 2, innerHeight - 40, { align: 'center', size: 12, col: '#b8bcc4', w: 400 });
+  } else {
+    firstFly = false;
+    if (st < 0.15) { g.fillStyle = `rgba(255,255,255,${1 - st / 0.15})`; g.fillRect(0, 0, W, H); }
+    if (st > 0.4) { text('DIRECT HIT', innerWidth / 2, innerHeight * 0.14, { align: 'center', size: 30, w: 700, col: '#ffd166' }); text(`Weak point ${hits} of ${WEAK.length} destroyed`, innerWidth / 2, innerHeight * 0.14 + 42, { align: 'center', size: 14 }); }
+  }
+}
+let last = performance.now();
+const frame = now => { update(Math.min(0.05, (now - last) / 1000)); last = now; draw(); requestAnimationFrame(frame); };
+requestAnimationFrame(frame);
+</script>
+</body></html>

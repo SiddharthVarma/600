@@ -157,6 +157,22 @@ export async function termFleet(ev) {
   }
   termLsFleet();
 }
+// the aliens' hack (aliens.js): the ops computer lists its inbox by itself, finds a file from nowhere and opens it.
+// False if the panel was switched to something else meanwhile.
+export async function termInbox() {
+  const run = ++termRun;
+  term.innerHTML = '';
+  termSat = 'inbox'; // neither a satellite nor the fleet: nothing here runs as a procedure
+  termEvent = null;
+  promptEl = null;
+  if (!(await termType(HOME_PROMPT, 'ls inbox/', run))) return false;
+  await sleep(300);
+  termLine('received 00:00:03 ago · from: ??? · 4.2 MB', 'term-muted');
+  termLine('<span class="term-file term-alien">transmission.mp4</span>', 'term-files');
+  await sleep(900);
+  if (run !== termRun) return false;
+  return termType(HOME_PROMPT, 'open inbox/transmission.mp4', run);
+}
 export function termLsFleet() {
   termLine(promptHTML(FLEET) + 'ls');
   termLine(

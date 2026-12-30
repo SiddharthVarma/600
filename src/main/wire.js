@@ -195,6 +195,7 @@ function situation() {
 // each item is drawn at random by WEIGHTS, never the same kind twice in a row except headlines; a kind with nothing to
 // show (no launches in the feed, say) is passed over
 function nextItem() {
+  if (story.length) return story.shift();
   const due = strange.find(s => Date.now() >= s.at);
   if (due) {
     strange = strange.filter(s => s !== due);
@@ -253,6 +254,40 @@ addEventListener('sixhundred:station-down', e => {
   if (coming) coming.after(outage(e.detail));
   else run.append(outage(e.detail));
 });
+// The alien arc's news (aliens.js), under its own tag (LATEST, MILITARY COMMS…): slotted in straight away the
+// same way, or first in line once the crawl is rolling again.
+let story = [];
+export function storyNews(tag, cls, text) {
+  const el = item(tag, cls, span(text));
+  if (!rolling()) return story.push(el);
+  const edge = lane.getBoundingClientRect().right,
+    coming = [...run.children].find(c => c.getBoundingClientRect().right > edge);
+  if (coming) coming.after(el);
+  else run.append(el);
+}
+
+// The aliens' hack (aliens.js): while it lasts the crawl turns the hacked red and its text breaks up, new items too;
+// off, everything puts itself back.
+let hackNoise = 0;
+export function storyGlitch(on) {
+  clearInterval(hackNoise);
+  wire.classList.toggle('glitch', on);
+  wire.classList.toggle('alien', on);
+  const leaves = () => [...run.querySelectorAll('span, a')].filter(n => !n.childElementCount);
+  if (on)
+    hackNoise = setInterval(() => {
+      for (const n of leaves()) {
+        n.dataset.was ??= n.textContent;
+        n.textContent = noisy(n.dataset.was, 0.35);
+      }
+    }, 90);
+  else
+    for (const n of leaves())
+      if (n.dataset.was != null) {
+        n.textContent = n.dataset.was;
+        delete n.dataset.was;
+      }
+}
 
 // a requester's line (science.js) is next
 addEventListener('sixhundred:call', e => calls.push(e.detail));

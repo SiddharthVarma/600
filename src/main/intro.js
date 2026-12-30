@@ -2,6 +2,7 @@ import { spawnAnomaly } from './anomalies.js';
 import { alertElFor, alertElForEvent } from './alerts.js';
 import { H, W, ringProgress, satellites } from './constellation.js';
 import { activeEvent } from './events/core.js';
+import { glyph } from './glyphs.js';
 import { groundOpen, groundReady, triggerGround } from './ground.js';
 import { startPacing } from './pacing.js';
 import { panel } from './panel.js';
@@ -465,8 +466,7 @@ function typeCorrupted(el) {
 // where it sits: in the left column under the tickets (their width, just below the EMERGENCY one), the one part of the
 // screen that's clear of the constellation; on phones, along the bottom
 const alertsCol = document.getElementById('alerts');
-function placeAside() {
-  const b = aside.el;
+function placeAside(b = aside.el) {
   let x, y;
   if (PHONE.matches) {
     x = 12;
@@ -515,3 +515,102 @@ setInterval(() => {
   }
   placeAside();
 }, 250);
+
+// SUDO's lines during the alien arc (aliens.js): typed out in the usual bubble, in the same place as its event lines
+// (under the tickets; along the bottom on phones). Lines queue: each stays up for at least ms, and never less than it
+// takes to type and read (longer lines stay longer), before the next replaces it. Resolves once its line has had its
+// time. hacked: the aliens have it, so it's red, says GUEST ACCESS and its letters keep flickering to noise and to their
+// symbols.
+const readTime = line => 2000 + line.length * 65;
+let story = null,
+  queue = Promise.resolve(),
+  queueGen = 0,
+  waiting = 0; // lines queued behind the one showing
+function stopStory() {
+  clearInterval(story.timer);
+  clearInterval(story.follow);
+  clearInterval(story.noise);
+}
+function closeStory() {
+  if (!story) return;
+  stopStory();
+  story.el.remove();
+  story = null;
+}
+export function storySay(line, ms = 6000, opts = {}) {
+  const gen = queueGen;
+  waiting++;
+  // (cut: a line that's interrupted on purpose keeps its short time)
+  queue = queue.then(() => {
+    waiting--;
+    return gen === queueGen && showStory(line, opts.cut ? ms : Math.max(ms, readTime(line)), opts);
+  });
+  return queue;
+}
+// a line with a share (p) of its letters swapped, some for noise, some for one of the aliens' symbols
+function scrambled(chars, p) {
+  return chars.map(c => {
+    const r = Math.random();
+    if (!c.trim() || r >= p) return c;
+    if (r >= p * 0.45) return glitchChar();
+    const im = new Image();
+    im.src = glyph(1000 + Math.floor(Math.random() * 12) * 977, '#ff5964');
+    im.className = 'sudo-glyph';
+    return im;
+  });
+}
+// corrupt: the line holds, then for its last CORRUPT_MS it breaks up into noise and their symbols, more and more, and
+// turns their red (it's the aliens getting in)
+const CORRUPT_MS = 2000;
+// The bubble stays put from one line to the next (the next line just types into it); a new one, after a pause, appears
+// right where it belongs rather than gliding there from the middle of the screen.
+function storyBubble() {
+  if (story) {
+    stopStory();
+    story.el.classList.remove('sudo-hacked');
+    story.el.querySelector('.sudo-head span').textContent = 'SUDO · ONBOARD COMPUTER';
+    return story.el;
+  }
+  const el = asideBubble(false);
+  el.style.transition = 'none';
+  placeAside(el);
+  void el.offsetWidth;
+  el.style.transition = '';
+  return el;
+}
+async function showStory(line, ms, { hacked = false, corrupt = false } = {}) {
+  const el = storyBubble(),
+    text = el.querySelector('.sudo-text'),
+    chars = Array.from(say(line)),
+    t0 = performance.now();
+  story = { el, timer: typeInto(text, say(line)) };
+  let typed = false;
+  const isTyped = () => (typed ||= text.textContent.length >= chars.length);
+  if (hacked) {
+    el.classList.add('sudo-hacked');
+    el.querySelector('.sudo-head span').textContent = 'SUDO · GUEST ACCESS';
+    // once it's typed out, a few letters at a time flicker to noise or to one of their symbols
+    story.noise = setInterval(() => isTyped() && text.replaceChildren(...scrambled(chars, 0.08)), 140);
+  } else if (corrupt)
+    story.noise = setInterval(() => {
+      const k = (performance.now() - t0 - (ms - CORRUPT_MS)) / CORRUPT_MS;
+      if (k <= 0 || !isTyped()) return;
+      clearInterval(story.timer);
+      el.classList.toggle('sudo-hacked', k > 0.5);
+      text.replaceChildren(...scrambled(chars, Math.min(0.85, k)));
+    }, 110);
+  // the ticket column changes height as tickets come and go, so it keeps following it
+  story.follow = setInterval(() => placeAside(el), 250);
+  placeAside(el);
+  const mine = story;
+  await new Promise(r => setTimeout(r, ms));
+  // (another line already queued keeps the bubble)
+  if (story === mine && !waiting) closeStory();
+}
+// everything SUDO had still to say is dropped (a relaunch, or the ram run taking the screen)
+export function storyQuiet() {
+  queueGen++;
+  queue = Promise.resolve();
+  waiting = 0;
+  closeStory();
+}

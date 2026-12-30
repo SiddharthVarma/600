@@ -22,6 +22,8 @@ export const state = {
   teaseDue: false,
   krakenAwaitsTease: false,
   sudoSpectrum: null,
+  arc: false, // the alien arc (aliens.js) is under way: no other big event until it's over
+  arcFocus: false, // the arc's hack and wave 1, and wave 2 to the end: science requests go away, as during a wave
   offlineStations: new Set(), // ground stations offline right now (ground.js), which the terminal routes around
 };
 // The creature's first appearance is a glimpse inside a galaxy classification request, and the attack never comes

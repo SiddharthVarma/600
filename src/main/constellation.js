@@ -1,6 +1,7 @@
 import { drawHighlight } from './alerts.js';
 import { ANOMALY_FAIL_WINDOW } from './anomalies.js';
 import { drawEarth } from './earth.js';
+import { drawAliens, drawCube } from './events/aliens.js';
 import { drawEventFx, flareFlicker } from './events/core.js';
 import { drawKraken } from './events/creature.js';
 import { drawGRB, grbRing } from './events/grb.js';
@@ -28,6 +29,9 @@ export const satellites = Array.from({ length: 600 }, (_, i) => ({
   rejoining: false,
   rejoinProgress: 0,
 }));
+// the camera: still, except in wave 3, which zooms it in on a satellite and back out from the ship (aliens.js). A point
+// (x, y) on the main screen is drawn at (x·z + tx, y·z + ty).
+export const camera = { z: 1, tx: 0, ty: 0 };
 export function updateNetwork() {
   const active = satellites.filter(s => !s.lost).length;
   const network = document.getElementById('network');
@@ -112,8 +116,11 @@ function drawBursts(t) {
   }
 }
 export function draw(t) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  ctx.setTransform(dpr * camera.z, 0, 0, dpr * camera.z, dpr * camera.tx, dpr * camera.ty);
   drawSun(t);
+  drawCube(t);
   const slow = 1,
     unit = orbitUnit(),
     cx = W * 0.5,
@@ -195,8 +202,10 @@ export function draw(t) {
   drawBursts(t);
   drawEventFx(t);
   drawKraken(t);
+  drawAliens(t);
   drawHighlight(t);
   drawSunFlash();
   drawGRB(t);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   requestAnimationFrame(draw);
 }
