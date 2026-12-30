@@ -1,19 +1,19 @@
 {
- "updated": "2026-12-29T14:12:08+00:00",
+ "updated": "2026-12-30T13:22:43+00:00",
  "launches": [
   {
    "name": "Falcon 9 Block 5 | USSF-494",
-   "at": "2026-12-30T01:28:11Z",
-   "status": "Go"
-  },
-  {
-   "name": "Falcon 9 Block 5 | Starlink Group 15-19",
-   "at": "2027-01-02T17:38:00Z",
+   "at": "2027-01-04T00:11:00Z",
    "status": "Go"
   },
   {
    "name": "H3-30 | IGS Optical Time Diversification 1",
    "at": "2027-01-10T23:00:00Z",
+   "status": "Go"
+  },
+  {
+   "name": "Falcon 9 Block 5 | NROL-159",
+   "at": "2027-01-12T18:20:00Z",
    "status": "Go"
   },
   {
@@ -24,7 +24,7 @@
   {
    "name": "Atlas V N22 | Starliner-1",
    "at": "2027-01-19T19:35:00Z",
-   "status": "TBC"
+   "status": "Go"
   },
   {
    "name": "KAIROS | JSDF SDA Demonstration satellite",
