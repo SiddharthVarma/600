@@ -470,7 +470,7 @@ const BEATS = {
     beam = true;
     startEvent('aliens', [], {
       title: '??? · SELF-DESTRUCT ORDER',
-      body: `${plural(flagged.size, 'satellite')} armed · SUDO is hacking back`,
+      body: `${plural(flagged.size, 'satellite')} set to blow · crack the aliens' login to stop it`,
     });
     const ev = activeEvent;
     storyNews('UNCONFIRMED', 'unconfirmed', 'Satellites seen blinking out of sync over three continents.');

@@ -190,12 +190,38 @@ function symbol(d) {
   im.src = SYMBOLS[d];
   return im;
 }
+// the window switches on like an old monitor: a bright red line across the middle stretches tall into the window, under
+// flickering scanlines
+const SWITCH_ON = 650; // ms
+function switchOn(box) {
+  const at = 'translate(-50%, -50%)',
+    scan = document.createElement('div');
+  box.classList.add('show');
+  box.animate(
+    [
+      { transform: `${at} scale(0, .004)`, filter: 'brightness(4)' },
+      { transform: `${at} scale(1, .004)`, filter: 'brightness(4)', offset: 0.35 },
+      { transform: `${at} scale(1, 1.04)`, filter: 'brightness(1.8)', offset: 0.75 },
+      { transform: `${at} scale(1, 1)`, filter: 'brightness(1)' },
+    ],
+    { duration: SWITCH_ON, easing: 'cubic-bezier(.2,.8,.2,1)' },
+  );
+  scan.className = 'ch-scan';
+  box.append(scan);
+  scan
+    .animate([{ opacity: 1 }, { opacity: 0.6, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], {
+      duration: SWITCH_ON * 1.4,
+      easing: 'ease-out',
+    })
+    .finished.then(() => scan.remove());
+}
 export function counterHack(armed) {
   return new Promise(resolve => {
     const box = el(
       'ch',
       `<div class="ch-bar"><span><b>SUDO</b> → ??? · COUNTER-HACK · <span class="ch-armed">${armed} SATELLITES ARMED</span></span>` +
-        '<span class="ch-clock"></span></div><div class="ch-time"><i></i></div><div class="ch-cols"><div>' +
+        '<span class="ch-count"><small>SELF-DESTRUCT IN</small><span class="ch-clock"></span></span></div>' +
+        '<div class="ch-time"><i></i></div><div class="ch-cols"><div>' +
         '<div class="ch-lbl"><span class="ch-main">THEIR MEMORY · DUMPING</span></div><div class="ch-dump"><div class="ch-col"></div></div>' +
         '<div class="ch-login"><div class="ch-t">ADMIN LOGIN · PASSWORD</div><div class="ch-pw"></div><div class="ch-pad"></div></div></div>' +
         `<div><div class="ch-lbl"><span>THEIR CIPHER KEY</span><span class="ch-keyn">0/${KEY}</span></div><div class="ch-keys"></div>` +
@@ -204,7 +230,7 @@ export function counterHack(armed) {
     );
     const q = s => box.querySelector(s),
       canvas = q('canvas');
-    requestAnimationFrame(() => box.classList.add('show'));
+    switchOn(box);
     // the password: 4 different digits; the key pieces in the dump are all 10, at random rows among the junk
     const pass = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 4),
       pieces = shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
@@ -212,7 +238,7 @@ export function counterHack(armed) {
         .slice(0, KEY)
         .sort((a, b) => a - b),
       found = [];
-    let deadline = performance.now() + HACK_TIME * 1000,
+    let deadline = performance.now() + SWITCH_ON + HACK_TIME * 1000, // the clock starts once the window's on
       phase = 'dump',
       over = false,
       y = 300,
@@ -356,11 +382,12 @@ export function counterHack(armed) {
     };
     const loop = t => {
       const dt = Math.min(0.05, (t - (last ?? t)) / 1000),
-        left = Math.max(0, (deadline - performance.now()) / 1000);
+        left = Math.min(HACK_TIME, Math.max(0, (deadline - performance.now()) / 1000));
       last = t;
       if (!over) {
         const s = Math.ceil(left);
-        q('.ch-clock').textContent = `SELF-DESTRUCT IN ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        q('.ch-clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        q('.ch-clock').classList.toggle('low', left < 15);
         q('.ch-time i').style.width = (left / HACK_TIME) * 100 + '%';
         if (left <= 0) lose();
       }

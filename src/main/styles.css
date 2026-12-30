@@ -1654,6 +1654,15 @@ body:has(.repair-modal.show) .sudo.on {
   opacity: 1;
 }
 
+/* scanlines over the window while it switches on */
+.ch-scan {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  pointer-events: none;
+  background: repeating-linear-gradient(rgba(255, 89, 100, 0.16) 0 1px, transparent 1px 3px), rgba(255, 89, 100, 0.08);
+}
+
 .ch.shake {
   animation: ch-shake 0.08s 6;
 }
@@ -1670,6 +1679,7 @@ body:has(.repair-modal.show) .sudo.on {
 .ch-bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
   color: #ff5964;
@@ -1681,6 +1691,31 @@ body:has(.repair-modal.show) .sudo.on {
 .ch-sudo b {
   color: var(--accent);
   font-weight: 400;
+}
+
+/* their countdown: big, so it reads at a glance; it blinks in the last 15 seconds */
+.ch-count {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.ch-clock {
+  min-width: 3.2ch;
+  font: 34px/1 var(--font-pixel);
+  letter-spacing: 0.04em;
+  text-align: right;
+  text-shadow: 0 0 14px rgba(255, 89, 100, 0.45);
+}
+
+.ch-clock.low {
+  animation: ch-low 0.5s infinite;
+}
+
+@keyframes ch-low {
+  50% {
+    opacity: 0.45;
+  }
 }
 
 .ch-time {
