@@ -1,10 +1,20 @@
 {
- "updated": "2026-12-30T13:22:43+00:00",
+ "updated": "2026-12-31T13:38:58+00:00",
  "launches": [
   {
+   "name": "Falcon 9 Block 5 | Amazon Leo (LF-05)",
+   "at": "2027-01-07T23:49:00Z",
+   "status": "TBC"
+  },
+  {
    "name": "Falcon 9 Block 5 | USSF-494",
-   "at": "2027-01-04T00:11:00Z",
+   "at": "2027-01-08T23:02:00Z",
    "status": "Go"
+  },
+  {
+   "name": "Falcon 9 Block 5 | USSF-xxx (\"R-10\")",
+   "at": "2027-01-10T02:45:00Z",
+   "status": "TBC"
   },
   {
    "name": "H3-30 | IGS Optical Time Diversification 1",
@@ -38,16 +48,6 @@
   },
   {
    "name": "Ariane 62 | Metop-SG B1",
-   "at": "2027-01-31T00:00:00Z",
-   "status": "TBD"
-  },
-  {
-   "name": "Falcon 9 Block 5 | Amazon Leo (LF-05)",
-   "at": "2027-01-31T00:00:00Z",
-   "status": "TBD"
-  },
-  {
-   "name": "Falcon 9 Block 5 | Amazon Leo (LF-06)",
    "at": "2027-01-31T00:00:00Z",
    "status": "TBD"
   }
